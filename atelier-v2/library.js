@@ -221,7 +221,9 @@
   }
   async function downloadSelected(){
     if(!selected||!window.FuseDownload)return;
-    await FuseDownload.download({url:selected.output_url,title:selected.prompt||selected.title||selected.kind,kind:selected.kind,button:$('downloadAction'),onStatus:message=>libraryToast(message)});
+    const item=selected;
+    const recover=item.kind==='video'?async()=>(await videoLinks(item)).url:undefined;
+    await FuseDownload.download({url:item.output_url,title:item.prompt||item.title||item.kind,kind:item.kind,button:$('downloadAction'),recover,onStatus:message=>libraryToast(message)});
   }
 
   async function deleteSelected(){if(!selected)return;closeMoreMenu();if(!confirm('Delete this creation permanently from your Library?'))return;const deleting=selected;try{const res=await fetch('/api/delete-generation',{method:'POST',headers:{'Content-Type':'application/json',...(await authHeader())},body:JSON.stringify({id:deleting.id})}),d=await res.json().catch(()=>({}));if(!res.ok)throw Error(d.error||'Could not delete this creation.');closeDetail();await load()}catch(e){alert(e.message||'Could not delete this creation.')}}
