@@ -127,6 +127,10 @@
       "dest": "/support/index.html"
     },
     {
+      "src": "/fuse-earn-training/?",
+      "dest": "/fuse-earn-training/index.html"
+    },
+    {
       "handle": "filesystem"
     }
   ],
