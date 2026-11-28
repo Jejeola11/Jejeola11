@@ -1,9 +1,112 @@
 (() => {
- 'use strict';
- function filename(title,kind,mime=''){const text=String(title||kind||'creation').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,58)||'creation';const ext=kind==='video'?'mp4':kind==='audio'?(mime.includes('wav')?'wav':'mp3'):mime.includes('jpeg')?'jpg':mime.includes('webp')?'webp':'png';return 'fuseatelier-'+text+'.'+ext}
- async function download({url,title,kind,button,onStatus=()=>{}}){if(button?.disabled)return;const label=button?.querySelector('span')||button;const original=label?.textContent||'Download';const report=text=>{if(label)label.textContent=text;onStatus(text)};if(button)button.disabled=true;
- try{const stored=new URL(url);if(stored.protocol==='https:'&&stored.hostname==='rgbweaimkcndjznlazho.supabase.co'&&stored.pathname.startsWith('/storage/v1/object/public/avatars/')){const name=filename(title,kind);stored.searchParams.set('download',name);const a=document.createElement('a');a.href=stored.href;a.download=name;a.style.display='none';document.body.append(a);a.click();a.remove();if(label)label.textContent='Download requested ✓';onStatus('');return true;}report('Downloading…');const r=await fetch(url,{mode:'cors',credentials:'omit',signal:AbortSignal.timeout(180000)});if(!r.ok)throw Error('Download failed. Please try again.');const total=Number(r.headers?.get('content-length'))||0,mime=r.headers?.get('content-type')||'';let blob;
- if(r.body?.getReader){const reader=r.body.getReader(),chunks=[];let bytes=0;while(true){const {done,value}=await reader.read();if(done)break;chunks.push(value);bytes+=value.length;report(total?'Downloading '+Math.min(99,Math.floor(bytes/total*100))+'%':'Downloading '+(bytes/1048576).toFixed(1)+' MB…')}blob=new Blob(chunks,{type:mime})}else blob=await r.blob();if(!blob.size)throw Error('The download was empty. Please try again.');report('Saving…');const objectUrl=URL.createObjectURL(blob),a=document.createElement('a');a.href=objectUrl;a.download=filename(title,kind,blob.type);a.style.display='none';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);report('Download started ✓');return true;
- }catch(e){report('Try download again');onStatus(e.name==='TimeoutError'?'Download timed out. Please try again.':e.message||'Download failed. Please try again.');return false}finally{if(button)button.disabled=false;setTimeout(()=>{if(label&&label.isConnected)label.textContent=original},6000)}}
- window.FuseDownload={download,filename};
+  'use strict';
+
+  const extensions = {
+    'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
+    'image/avif': 'avif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
+    'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/mp4': 'm4a',
+    'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/flac': 'flac', 'audio/webm': 'webm'
+  };
+  function filename(title, kind, mime = '', url = '') {
+    const slug = String(title || kind || 'creation').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 58) || 'creation';
+    const suffix = url.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
+    const ext = extensions[mime.split(';')[0].trim().toLowerCase()]
+      || (Object.values(extensions).includes(suffix) ? suffix : null)
+      || ({ video: 'mp4', audio: 'mp3' }[kind] || 'png');
+    return 'fuseatelier-' + slug + '.' + ext;
+  }
+
+  function storedAsset(url) {
+    return url.origin === 'https://rgbweaimkcndjznlazho.supabase.co'
+      && url.pathname.startsWith('/storage/v1/object/public/avatars/');
+  }
+
+  function clickLink(url, name) {
+    const link = document.createElement('a');
+    link.href = url;
+    if (name) link.download = name;
+    else {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
+
+  function nativeDownload(url, name) {
+    url.searchParams.set('download', name);
+    clickLink(url.href, name);
+  }
+
+  const openOnNextClick = new WeakMap();
+
+  async function download({ url, title, kind, button, recover, onStatus = () => {} }) {
+    if (button?.disabled) return false;
+    const label = button?.querySelector('span') || button;
+    const original = label?.textContent || 'Download';
+    let asset;
+    try {
+      asset = new URL(url, location.href);
+      if (asset.protocol !== 'https:' && asset.origin !== location.origin) throw Error();
+    } catch (_) {
+      onStatus('This creation has no valid download link.');
+      return false;
+    }
+
+    if (button && openOnNextClick.get(button) === asset.href) {
+      clickLink(asset.href);
+      onStatus('Use the browser’s save or download option in the opened file.');
+      return true;
+    }
+
+    const report = (message) => { if (label) label.textContent = message; };
+    if (button) button.disabled = true;
+    try {
+      if (storedAsset(asset)) {
+        nativeDownload(asset, filename(title, kind, '', asset.href));
+      } else {
+        report('Downloading…');
+        let blob;
+        try {
+          const response = await fetch(asset.href, {
+            credentials: 'omit', signal: AbortSignal.timeout(45000)
+          });
+          if (!response.ok) throw Error('Media unavailable.');
+          blob = await response.blob();
+          if (!blob.size || /^(text\/html|application\/json)\b/i.test(blob.type)) {
+            throw Error('No media file returned.');
+          }
+        } catch (error) {
+          if (!recover) throw error;
+          report('Preparing download…');
+          const recovered = new URL(await recover());
+          if (!storedAsset(recovered)) throw error;
+          nativeDownload(recovered, filename(title, kind, '', recovered.href));
+        }
+        if (blob) {
+          const objectUrl = URL.createObjectURL(blob);
+          try { clickLink(objectUrl, filename(title, kind, blob.type, asset.href)); }
+          finally { setTimeout(() => URL.revokeObjectURL(objectUrl), 60000); }
+        }
+      }
+      report('Download requested ✓');
+      onStatus('');
+      setTimeout(() => {
+        if (label?.isConnected && label.textContent === 'Download requested ✓') report(original);
+      }, 6000);
+      return true;
+    } catch (_) {
+      if (button) openOnNextClick.set(button, asset.href);
+      report('Open file to save');
+      onStatus('This host blocked direct download. Tap Open file to save.');
+      return false;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  window.FuseDownload = { download, filename };
 })();
