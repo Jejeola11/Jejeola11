@@ -123,6 +123,10 @@
       "dest": "/api/v?code=$1"
     },
     {
+      "src": "/support/?",
+      "dest": "/support/index.html"
+    },
+    {
       "handle": "filesystem"
     }
   ],
