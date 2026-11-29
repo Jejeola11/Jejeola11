@@ -1,5 +1,6 @@
 (() => {
  const select=document.querySelector('#courseCountry');
+ const badge=document.querySelector('#courseCountryCode');
  const status=document.querySelector('#courseCheckoutStatus');
  const prices=document.querySelectorAll('#riaHeroPrice,[data-course-price]');
  const links=[...document.querySelectorAll('a[href*="buy=influencer"]')].map(a=>[a,a.getAttribute('href')]);
@@ -8,6 +9,7 @@
  const previous=()=>{try{return sessionStorage.getItem('fuse_course_country')}catch{return null}};
  select.value=Array.from(select.options).some(o=>o.value===previous())?previous():'NG';
  function render(){
+  if(badge)badge.textContent=select.value==='OTHER'?'INTL':select.value;
   const nigeria=select.value==='NG';
   prices.forEach(el=>el.textContent=nigeria?'₦15,000':'$17');
   for(const [a,local] of links){
