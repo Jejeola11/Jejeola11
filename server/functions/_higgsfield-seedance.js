@@ -109,5 +109,5 @@ async function submit(model,input){let r;try{r=await fetch(BASE+'/'+model,{metho
  if(typeof out.request_id!=='string'||!/^[a-zA-Z0-9-]{8,100}$/.test(out.request_id)){const e=Error('Seedance submission is being checked. Do not submit it again.');e.uncertain=true;throw e;}return out.request_id;
 }
 async function poll(id){if(!/^[a-zA-Z0-9-]{8,100}$/.test(id))throw Error('Invalid Seedance task.');const r=await fetch(BASE+'/requests/'+id+'/status',{headers:headers(),signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Seedance status is temporarily unavailable.');const out=await r.json();if(out.status==='completed'){let url=out.video?.url;if(!url||!url.startsWith('https://'))throw Error('Seedance output is not available yet.');return {status:'completed',url};}if(['failed','nsfw','canceled'].includes(out.status))return {status:'failed',error:out.status==='nsfw'?'Seedance could not generate this content.':'Seedance generation did not complete.'};return {status:'processing'};}
-module.exports={models,magiModels,MAGI_PREFIX,find,quote,submit,poll,key};
+module.exports={models,magiModels,MAGI_PREFIX,find,quote,submit,poll,key,inspect};
 
