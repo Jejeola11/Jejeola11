@@ -18,7 +18,10 @@ exports.handler=async event=>{
  if(action==='upload'){
   if(!hf.key())return json(503,{error:'The Higgsfield connection is unavailable.'});
   const bucket=db.storage.from('avatars');
-  const path=user.id+'/create-assets/'+randomUUID();
+  const extensions={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','video/mp4':'.mp4','video/quicktime':'.mov'};
+  const extension=Object.hasOwn(extensions,body.contentType)?extensions[body.contentType]:null;
+  if(!extension)return json(400,{error:'Use JPEG, PNG or WebP character sheets and an MP4 or MOV clip.'});
+  const path=user.id+'/create-assets/'+randomUUID()+extension;
   const {data,error}=await bucket.createSignedUploadUrl(path,{upsert:true});
   if(error||!data?.signedUrl)return json(502,{error:'Could not prepare reference storage. No generation was submitted.'});
   return json(200,{uploadUrl:data.signedUrl,publicUrl:bucket.getPublicUrl(path).data.publicUrl});
@@ -42,10 +45,11 @@ exports.handler=async event=>{
  if(action!=='magi'||body.confirm!==true)return json(400,{error:'Confirm the MAGI-2 request.'});
  if(!hf.key())return json(503,{error:'The Higgsfield connection is unavailable.'});
  const {video_url,image_urls,prompt,subject,acceptedSeconds}=body;
- if(typeof subject!=='string'||!subject.trim()||subject.length>500||!Array.isArray(image_urls)||!image_urls.length)return json(400,{error:'Describe the person to replace and add character references.'});
+ if(typeof subject!=='string'||!subject.trim()||subject.length>500||!Array.isArray(image_urls)||!image_urls.length||image_urls.length>10)return json(400,{error:'Describe the person to replace and add character references.'});
  let quoted;
  try{
   const source=await hf.inspect(video_url,user.id,true);
+  await Promise.all(image_urls.map(url=>hf.inspect(url,user.id,false)));
   if(source.duration<4||source.duration>30)throw Error('Use a video between 4 and 30 seconds.');
   const duration=Math.round(source.duration);
   if(duration!==acceptedSeconds)return json(409,{error:'The uploaded clip needs '+duration+' output seconds. No request was submitted.'});
@@ -63,7 +67,15 @@ exports.handler=async event=>{
   if(!update.error)return json(200,{requestId,providerUsd:quoted.provider_usd});
   console.error('[Scene Remix MAGI-2 persistence]',id,prediction);
  }catch(error){
-  if(!error.uncertain){await db.from('jobs').update({status:'failed'}).eq('request_id',id);return json(502,{error:'Higgsfield rejected the MAGI-2 request. Check provider history for details.'});}
+  const providerStatus=error.providerStatus;
+  const detail=error.providerDetail;
+  console.warn('[MAGI-2 submission]',{id,providerStatus,detail,uncertain:!!error.uncertain});
+  if(!error.uncertain){
+   const reasons={401:'Higgsfield did not accept the configured API credentials.',403:'Higgsfield denied access for the configured API key or workspace.',402:'Higgsfield declined the request for billing.',404:'Higgsfield could not find this model route for the configured connection.',429:'Higgsfield is rate-limiting this connection.'};
+   const message=reasons[providerStatus]||'Higgsfield declined the MAGI-2 request.';
+   await db.from('jobs').update({status:'failed',error_message:message,meta:{...meta,provider_status:providerStatus,provider_detail:detail}}).eq('request_id',id);
+   return json(502,{error:message+(providerStatus?' (HTTP '+providerStatus+')':'')+(detail?' '+detail:'')});
+  }
  }
  return json(502,{error:'Submission status is uncertain. Check Higgsfield history before trying again.'});
 };

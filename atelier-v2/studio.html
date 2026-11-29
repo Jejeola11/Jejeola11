@@ -462,8 +462,8 @@ async function preparePilotReference(file){
   const ctx=canvas.getContext('2d');
   if(!ctx)return file;
   ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-  const optimized=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.9));
-  return optimized&&optimized.size<file.size?optimized:file;
+  const optimized=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.92));
+  return optimized||file;
  }catch{return file;}
  finally{bitmap?.close();}
 }
@@ -494,7 +494,7 @@ async function uploadPilotReferences(files,user){
   const label=index===0?'Video':'Character sheet '+index;
   let ticket;
   try{
-   ticket=await magiRequest({action:'upload'});
+   ticket=await magiRequest({action:'upload',contentType:prepared.type});
    for(let attempt=0;;attempt++){
     try{
      await sendPilotReference(ticket.uploadUrl,prepared,loaded=>{

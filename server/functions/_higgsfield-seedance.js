@@ -105,7 +105,18 @@ async function quote(m,raw,{validate=true,userId}={}){
  return {inputs:input,credits:safeCreditsFor(usd),provider_usd:usd,wavespeed_usd:usd,pricing_source:'wavespeed',pricing_version:require('./_retail-pricing').VERSION,provider:'higgsfield'};
 }
 async function submit(model,input){let r;try{r=await fetch(BASE+'/'+model,{method:'POST',headers:headers(),body:JSON.stringify(input),signal:AbortSignal.timeout(30000)});}catch{const e=Error('Seedance submission is being checked. Do not submit it again.');e.uncertain=true;throw e;}
- const out=await r.json().catch(()=>({}));if(!r.ok){const e=Error(safeError(r.status));e.uncertain=r.status>=500;throw e;}
+ const out=await r.json().catch(()=>({}));if(!r.ok){const e=Error(safeError(r.status));e.uncertain=r.status>=500;
+  if(model.startsWith(MAGI_PREFIX)){
+   e.providerStatus=r.status;
+   const detail=out.detail??out.error??out.message;
+   const report=typeof detail==='string'?detail:typeof detail?.message==='string'?detail.message:Array.isArray(detail)?detail.map(item=>{
+    const field=Array.isArray(item?.loc)?item.loc.filter(part=>typeof part==='string'&&/^[a-z_]{1,35}$/.test(part)).join('.'):'';
+    const kind=typeof item?.type==='string'&&/^[a-z_.]{1,50}$/.test(item.type)?item.type:'invalid';
+    return field?field+' ('+kind+')':kind;
+   }).join(', '):'';
+   e.providerDetail=report.replace(/https?:\/\/\S+/gi,'[URL]').replace(/\b[\w-]{8,}:[\w-]{8,}\b/g,'[credential]').replace(/[\w.=+/-]{24,}/g,'[identifier]').replace(/[\r\n\t]/g,' ').slice(0,240);
+  }
+  throw e;}
  if(typeof out.request_id!=='string'||!/^[a-zA-Z0-9-]{8,100}$/.test(out.request_id)){const e=Error('Seedance submission is being checked. Do not submit it again.');e.uncertain=true;throw e;}return out.request_id;
 }
 async function poll(id){if(!/^[a-zA-Z0-9-]{8,100}$/.test(id))throw Error('Invalid Seedance task.');const r=await fetch(BASE+'/requests/'+id+'/status',{headers:headers(),signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Seedance status is temporarily unavailable.');const out=await r.json();if(out.status==='completed'){let url=out.video?.url;if(!url||!url.startsWith('https://'))throw Error('Seedance output is not available yet.');return {status:'completed',url};}if(['failed','nsfw','canceled'].includes(out.status))return {status:'failed',error:out.status==='nsfw'?'Seedance could not generate this content.':'Seedance generation did not complete.'};return {status:'processing'};}
