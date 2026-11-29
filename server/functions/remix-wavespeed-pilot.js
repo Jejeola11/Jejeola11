@@ -42,7 +42,7 @@ async function exportAtSourceSize(db,userId,requestId,url,frame){
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 }
 function previewSignature(userId,source,preview){
- return createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update(JSON.stringify(['remix-preview-v1',userId,source,preview])).digest();
+ return createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update(JSON.stringify(['remix-preview-v2',userId,source,preview])).digest();
 }
 async function prepareMotion(db,userId,urls,providerLayers=false){
  const origin=new URL(process.env.SUPABASE_URL).origin;
@@ -69,6 +69,14 @@ async function prepareMotion(db,userId,urls,providerLayers=false){
   if(durations.some(value=>!Number.isFinite(value)||Math.abs(value-duration)>0.08))throw Error('The three clips must start together and have matching durations.');
   const out=path.join(dir,'preview.mp4');
   const geometry='scale='+width+':'+height+',setsar=1,setpts=PTS-STARTPTS';
+  const binaryMask='format=gray,lut=y=if(gte(val\\,128)\\,255\\,0)';
+  const checked=await ffmpeg(['-hide_banner','-v','error','-i',mask,'-vf',binaryMask+',signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG:file=-','-an','-f','null','-']);
+  const coverages=Array.from(checked.stdout.matchAll(/lavfi\.signalstats\.YAVG=([\d.]+)/g),match=>Number(match[1])/255);
+  if(!coverages.length||coverages.filter(area=>area>=0.015&&area<=0.75).length<coverages.length*0.9){
+   const error=Error('The subject mask is missing or too broad in too many frames. This preview cannot be approved. No MAGI-2 job was submitted.');
+   error.previewQuality=true;
+   throw error;
+  }
   const filters='[0:v]setsar=1,setpts=PTS-STARTPTS,format=gbrp[base];[1:v]'+geometry+',format=gbrp[depth];[2:v]'+geometry+',format=gray,lut=y=if(gte(val\\,128)\\,255\\,0),format=gbrp[mask];[base][depth][mask]maskedmerge[out]';
   await ffmpeg(['-y','-i',source,'-i',depth,'-i',mask,'-filter_complex_threads','2','-filter_complex',filters,'-map','[out]','-t',String(duration),'-an','-c:v','libx264','-pix_fmt',width%2||height%2?'yuv444p':'yuv420p','-preset','veryfast','-crf','17','-movflags','+faststart',out]);
   const [frame,length]=await Promise.all([probeDimensions(out),probeDuration(out)]);
@@ -156,13 +164,13 @@ exports.handler=async event=>{
    return json(200,{status:'completed',...preview});
   }catch(error){
    console.warn('[Scene Remix auto preparation]',error.message);
-   return json(200,{status:'failed',error:'The depth and mask could not be aligned to the source. No MAGI-2 job was submitted.'});
+   return json(200,{status:'failed',error:error.previewQuality?error.message:'The depth and mask could not be aligned to the source. No MAGI-2 job was submitted.'});
   }
  }
  if(action==='prepare-motion'){
   if(body.authorized!==true)return json(400,{error:'Confirm you have permission to edit the footage.'});
   try{return json(200,await prepareMotion(db,user.id,[body.video_url,body.depth_url,body.mask_url]));}
-  catch(error){console.warn('[Scene Remix preparation]',error.message);return json(422,{error:'Could not prepare the motion preview. Check that the depth and mask match the original clip and start at the same frame.'});}
+  catch(error){console.warn('[Scene Remix preparation]',error.message);return json(422,{error:error.previewQuality?error.message:'Could not prepare the motion preview. Check that the depth and mask match the original clip and start at the same frame.'});}
  }
  if(action==='upload-part'||action==='upload-assemble'){
   const {transfer,index,parts,contentType,chunk}=body;
