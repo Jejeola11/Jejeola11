@@ -52,6 +52,81 @@
     closeDrawer();window.scrollTo({top:0,behavior:'smooth'});
   }
   $('nextModule').onclick=()=>{if(current<modules.length-1)select(current+1)};
+  function mountWorkbook(userId){
+    const workbook=$('courseWorkbook');
+    const pages=[
+      {title:'Your concept and method',fields:[
+        ['audience','Who will watch, and what do they want to see?','Modest-fashion shoppers who want to see how a dress moves'],
+        ['character','What character will you make?','Name, face reference, and signature detail'],
+        ['voice','How will your character sound?','Calm, clear, editorial'],
+        ['series','What series will you repeat?','One Outfit, Three Angles: full look, walk, fabric detail'],
+        ['test','What will you test and measure?','Try three opening shots and compare watch time, saves and comments'],
+        ['brand','What type of brand could hire you, and for what?','A modest-fashion boutique could hire me for a 15-second dress reel']
+      ]},
+      {title:'Your tools and budget',fields:[
+        ['tools','What tools will you use, and which accounts do you need to open?','Fuse Atelier, your editor, TikTok. Mark each as ready or to open.'],
+        ['shots','What shots will you plan before you generate?','Full outfit, walking shot, fabric detail'],
+        ['credits','What’s your credit cap for the first session?','Example: 10 credits. Check the cost before each generation.'],
+        ['cash','What’s your extra cash spending cap?','Example: ₦0'],
+        ['retries','What’s your retry limit?','Example: one retry for the test shot'],
+        ['fallback','What will you do when you reach the cap?','Test the sequence in my editor with the stills I already have']
+      ]},
+      {title:'Your 30-day calendar',fields:[
+        ['week1','Week 1 · Character brief and reference sheet','Choose dates for writing the brief, generating references and choosing the final sheet.'],
+        ['week2','Week 2 · Three edited clips in one series','Choose dates for shot planning, generation and editing.'],
+        ['week3','Week 3 · Published posts and one decision','Choose post dates and an analytics review date. Decide what to test next.'],
+        ['week4','Week 4 · Portfolio sample, offer and three pitches','Choose dates to finish your reel, shortlist three brands and pitch them.'],
+        ['buffer','Days 29–30 · Catch up and review','Reserve two dates to finish anything that slipped and note what you learned.']
+      ]},
+      {title:'Your first session',fields:[
+        ['accounts','Which tool accounts are open and ready?','Check Fuse Atelier, your editor if needed, and TikTok.'],
+        ['reference','Where did you save your visual reference, and why did you choose it?','Name the file or folder and what it helps you plan.'],
+        ['session','When will you sit down for your first session?','Include the date, time and duration.'],
+        ['task','What will you finish in that session?','Example: write my character brief and choose my reference.']
+      ]}
+    ];
+    const key='fuse.influencer.workbook.v1:'+userId;
+    const fields=$('workbookFields'), status=$('workbookStatus');
+    const previous=$('workbookPrevious'),next=$('workbookNext'),heading=$('workbookStep');
+    let saved={}, page=0, storageAvailable=true;
+    try{saved=JSON.parse(localStorage.getItem(key))||{};}catch{storageAvailable=false;}
+    function render(moveFocus){
+      const step=pages[page];
+      heading.textContent='Page '+(page+1)+' of '+pages.length+' · '+step.title;
+      fields.replaceChildren();
+      for(const [name,title,hint] of step.fields){
+        const label=document.createElement('label');
+        label.textContent=title;
+        const input=document.createElement('textarea');
+        input.rows=2;
+        input.maxLength=2000;
+        input.placeholder=hint;
+        input.value=saved[name]||'';
+        input.addEventListener('input',()=>{
+          saved[name]=input.value;
+          try{
+            localStorage.setItem(key,JSON.stringify(saved));
+            storageAvailable=true;
+            status.textContent='Saved on this device.';
+          }catch{
+            storageAvailable=false;
+            status.textContent='Saving is unavailable. Copy your answers before closing this page.';
+          }
+        });
+        label.append(input);
+        fields.append(label);
+      }
+      previous.hidden=page===0;
+      next.hidden=page===pages.length-1;
+      $('workbookReady').hidden=page!==pages.length-1;
+      if(moveFocus)heading.focus();
+    }
+    previous.onclick=()=>{page--;render(true);};
+    next.onclick=()=>{page++;render(true);};
+    status.textContent=storageAvailable?'Answers are saved in this browser on this device.':'Saving is unavailable. Copy your answers before closing this page.';
+    render(false);
+    workbook.hidden=false;
+  }
   (async()=>{
     try{
       const client=await Fuse.client();const {data}=await client.auth.getSession();const token=data?.session?.access_token;
@@ -61,6 +136,7 @@
       modules=(course.modules||[]).filter(module=>module.number===1||module.number===2);
       if(!modules.length){access.textContent='No course modules are currently available.';return;}
       modules.forEach((module,index)=>{const button=document.createElement('button');button.type='button';const dot=document.createElement('i');dot.setAttribute('aria-hidden','true');const title=document.createElement('span');title.textContent='Module '+module.number+' · '+module.title;button.append(dot,title);button.onclick=()=>select(index);$('moduleList').append(button)});
+      mountWorkbook(data.session.user.id);
       access.hidden=true;lesson.hidden=false;
       const requested=Number(new URLSearchParams(location.search).get('module'));
       select(Number.isInteger(requested)&&requested>=1&&requested<=modules.length?requested-1:0);
