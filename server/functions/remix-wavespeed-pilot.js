@@ -3,14 +3,17 @@ const {randomUUID}=require('node:crypto');
 const {admin,getUser,json}=require('./_supabase');
 const hf=require('./_higgsfield-seedance');
 const email='riadigitals0@gmail.com';
-const magiModel='sand/magi-2/reference-to-video';
+const magiModel='sand-ai/magi-2/reference-to-video';
+const waveKey=(process.env.WAVESPEED_KEY||process.env.WAVESPEED_API_KEY||'').trim();
+const waveBase='https://api.wavespeed.ai/api/v3/';
+const waveHeaders={Authorization:'Bearer '+waveKey,'Content-Type':'application/json'};
 exports.handler=async event=>{
  const user=await getUser(event);
  if(!user||user.email?.toLowerCase()!==email)return json(403,{error:'Pilot access is restricted.'});
  const db=admin();
  const profile=await db.from('profiles').select('is_admin').eq('id',user.id).maybeSingle();
  if(profile.error||profile.data?.is_admin!==true)return json(403,{error:'Pilot access is restricted.'});
- if(event.httpMethod==='GET')return json(200,{enabled:!!hf.key()});
+ if(event.httpMethod==='GET')return json(200,{enabled:!!waveKey});
  if(event.httpMethod!=='POST')return json(405,{error:'Method not allowed.'});
  let body;
  try{body=JSON.parse(event.body);if(!body||event.body.length>(body.action==='upload-part'?1410000:32000))throw Error();}catch{return json(400,{error:'Invalid pilot request.'});}
@@ -42,7 +45,7 @@ exports.handler=async event=>{
   return json(200,{publicUrl:bucket.getPublicUrl(path).data.publicUrl});
  }
  if(action==='upload'){
-  if(!hf.key())return json(503,{error:'The Higgsfield connection is unavailable.'});
+  if(!waveKey)return json(503,{error:'WaveSpeed is not configured.'});
   const bucket=db.storage.from('avatars');
   const extensions={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','video/mp4':'.mp4','video/quicktime':'.mov'};
   const extension=Object.hasOwn(extensions,body.contentType)?extensions[body.contentType]:null;
@@ -58,18 +61,21 @@ exports.handler=async event=>{
   const job=await db.from('jobs').select('meta,status,output_url').eq('request_id',id).eq('user_id',user.id).maybeSingle();
   if(job.error||!job.data)return json(404,{error:'Pilot job not found.'});
   if(job.data.status==='completed'&&job.data.output_url)return json(200,{status:'completed',output:job.data.output_url});
-  if(job.data.meta?.provider!=='higgsfield-magi-scene-pilot')return json(404,{error:'MAGI-2 pilot job not found.'});
+  if(job.data.meta?.provider!=='wavespeed-magi-scene-pilot')return json(404,{error:'MAGI-2 pilot job not found.'});
   const prediction=job.data.meta?.prediction;
   if(!prediction)return json(200,{status:'unknown'});
   try{
-   const result=await hf.poll(prediction);
+   const response=await fetch(waveBase+'predictions/'+encodeURIComponent(prediction)+'/result',{headers:waveHeaders,signal:AbortSignal.timeout(15000)});
+   const data=(await response.json()).data;
+   if(!response.ok||!data)throw Error('Status unavailable');
+   const result={status:data.status,url:data.status==='completed'&&data.outputs?.find(url=>typeof url==='string'&&url.startsWith('https://'))};
    if(result.status==='completed')await db.from('jobs').update({status:'completed',output_url:result.url}).eq('request_id',id);
    if(result.status==='failed')await db.from('jobs').update({status:'failed'}).eq('request_id',id);
    return json(200,{status:result.status,output:result.url||null});
-  }catch{return json(502,{error:'Could not check Higgsfield status.'});}
+  }catch{return json(502,{error:'Could not check WaveSpeed status.'});}
  }
  if(action!=='magi'||body.confirm!==true)return json(400,{error:'Confirm the MAGI-2 request.'});
- if(!hf.key())return json(503,{error:'The Higgsfield connection is unavailable.'});
+ if(!waveKey)return json(503,{error:'WaveSpeed is not configured.'});
  const {video_url,image_urls,prompt,subject,acceptedSeconds}=body;
  if(typeof subject!=='string'||!subject.trim()||subject.length>500||!Array.isArray(image_urls)||!image_urls.length||image_urls.length>10)return json(400,{error:'Describe the person to replace and add character references.'});
  let quoted;
@@ -82,26 +88,25 @@ exports.handler=async event=>{
   const ratios=['21:9','16:9','4:3','1:1','3:4','9:16'];
   const distance=value=>{const [w,h]=value.split(':').map(Number);return Math.abs(Math.log(w/h/(source.width/source.height)));};
   const aspect_ratio=ratios.reduce((best,value)=>distance(value)<distance(best)?value:best);
-  quoted=await hf.quote(hf.find(magiModel),{prompt,duration,aspect_ratio,image_urls,video_urls:[video_url],resolution:'1080p',generate_audio:false},{validate:true,userId:user.id});
+  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>15000)throw Error('Enter a prompt of up to 15,000 characters.');
+  quoted={provider_usd:duration*.08,inputs:{prompt,duration,aspect_ratio,images:image_urls,videos:[video_url],generate_audio:false}};
  }catch(error){return json(400,{error:error.message||'Invalid reference media.'});}
- const meta={provider:'higgsfield-magi-scene-pilot',provider_usd_quote:quoted.provider_usd};
+ const meta={provider:'wavespeed-magi-scene-pilot',provider_usd_quote:quoted.provider_usd};
  const row=await db.from('jobs').insert({request_id:id,user_id:user.id,kind:'video',model:magiModel,prompt,aspect:quoted.inputs.aspect_ratio,credits:0,status:'processing',meta});
  if(row.error)return row.error.code==='23505'?json(200,{requestId}):json(500,{error:'Could not save this job. No request was submitted.'});
  try{
-  const prediction=await hf.submit(magiModel,quoted.inputs);
-  const update=await db.from('jobs').update({meta:{...meta,prediction}}).eq('request_id',id);
-  if(!update.error)return json(200,{requestId,providerUsd:quoted.provider_usd});
-  console.error('[Scene Remix MAGI-2 persistence]',id,prediction);
- }catch(error){
-  const providerStatus=error.providerStatus;
-  const detail=error.providerDetail;
-  console.warn('[MAGI-2 submission]',{id,providerStatus,detail,uncertain:!!error.uncertain});
-  if(!error.uncertain){
-   const reasons={401:'Higgsfield did not accept the configured API credentials.',403:'Higgsfield denied access for the configured API key or workspace.',402:'Higgsfield declined the request for billing.',404:'Higgsfield could not find this model route for the configured connection.',429:'Higgsfield is rate-limiting this connection.'};
-   const message=reasons[providerStatus]||'Higgsfield declined the MAGI-2 request.';
-   await db.from('jobs').update({status:'failed',error_message:message,meta:{...meta,provider_status:providerStatus,provider_detail:detail}}).eq('request_id',id);
-   return json(502,{error:message+(providerStatus?' (HTTP '+providerStatus+')':'')+(detail?' '+detail:'')});
+  const response=await fetch(waveBase+magiModel,{method:'POST',headers:waveHeaders,body:JSON.stringify(quoted.inputs),signal:AbortSignal.timeout(25000)});
+  const result=await response.json().catch(()=>null);
+  if(!response.ok&&response.status<500){
+   await db.from('jobs').update({status:'failed',error_message:'WaveSpeed HTTP '+response.status}).eq('request_id',id);
+   return json(502,{error:'WaveSpeed declined the MAGI-2 request (HTTP '+response.status+'). No fallback was submitted.'});
   }
- }
- return json(502,{error:'Submission status is uncertain. Check Higgsfield history before trying again.'});
+  const prediction=result?.data?.id;
+  if(response.ok&&typeof prediction==='string'&&/^[a-zA-Z0-9_-]{6,100}$/.test(prediction)){
+   const update=await db.from('jobs').update({meta:{...meta,prediction}}).eq('request_id',id);
+   if(!update.error)return json(200,{requestId,providerUsd:quoted.provider_usd});
+   console.error('[WaveSpeed MAGI-2 persistence]',id,prediction);
+  }
+ }catch{}
+ return json(502,{error:'Submission status is uncertain. Check WaveSpeed history before trying again.'});
 };
