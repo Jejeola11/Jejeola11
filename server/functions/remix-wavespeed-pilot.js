@@ -1,5 +1,9 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
+const fs=require('node:fs/promises');
+const os=require('node:os');
+const path=require('node:path');
+const {ffmpeg,probeDimensions,uploadToStorage}=require('./_ffmpeg');
 const {admin,getUser,json}=require('./_supabase');
 const hf=require('./_higgsfield-seedance');
 const email='riadigitals0@gmail.com';
@@ -7,6 +11,36 @@ const magiModel='sand-ai/magi-2/reference-to-video';
 const waveKey=(process.env.WAVESPEED_KEY||process.env.WAVESPEED_API_KEY||'').trim();
 const waveBase='https://api.wavespeed.ai/api/v3/';
 const waveHeaders={Authorization:'Bearer '+waveKey,'Content-Type':'application/json'};
+async function exportAtSourceSize(db,userId,requestId,url,frame){
+ const remote=new URL(url);
+ if(remote.protocol!=='https:'||remote.username||remote.password||remote.port||!(remote.hostname==='d2h7xmz5gqybh9.cloudfront.net'||remote.hostname.endsWith('.wavespeed.ai')))throw Error('Unexpected provider output host.');
+ const {width,height}=frame;
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'fuse-remix-'));
+ try{
+  const response=await fetch(remote,{redirect:'error',signal:AbortSignal.timeout(20000)});
+  if(!response.ok)throw Error('Provider video could not be downloaded.');
+  const limit=48*1024*1024,chunks=[];
+  let bytes=0;
+  for await(const chunk of response.body){
+   bytes+=chunk.length;
+   if(bytes>limit)throw Error('Provider video exceeds export size limit.');
+   chunks.push(chunk);
+  }
+  const input=path.join(dir,'input.mp4'),output=path.join(dir,'output.mp4');
+  await fs.writeFile(input,Buffer.concat(chunks));
+  const current=await probeDimensions(input);
+  let file=input;
+  if(current.width!==width||current.height!==height){
+   const pixelFormat=width%2||height%2?'yuv444p':'yuv420p';
+   const filter='scale='+width+':'+height+':force_original_aspect_ratio=decrease,pad='+width+':'+height+':(ow-iw)/2:(oh-ih)/2,setsar=1';
+   await ffmpeg(['-y','-i',input,'-map','0:v:0','-map','0:a?','-vf',filter,'-c:v','libx264','-pix_fmt',pixelFormat,'-preset','veryfast','-crf','17','-c:a','copy','-movflags','+faststart',output]);
+   file=output;
+  }
+  const verified=await probeDimensions(file);
+  if(verified.width!==width||verified.height!==height)throw Error('Source frame dimensions could not be matched.');
+  return uploadToStorage(db,file,userId+'/create-assets/remix-'+requestId+'.mp4','video/mp4');
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+}
 exports.handler=async event=>{
  const user=await getUser(event);
  if(!user||user.email?.toLowerCase()!==email)return json(403,{error:'Pilot access is restricted.'});
@@ -69,7 +103,16 @@ exports.handler=async event=>{
    const data=(await response.json()).data;
    if(!response.ok||!data)throw Error('Status unavailable');
    const result={status:data.status,url:data.status==='completed'&&data.outputs?.find(url=>typeof url==='string'&&url.startsWith('https://'))};
-   if(result.status==='completed')await db.from('jobs').update({status:'completed',output_url:result.url}).eq('request_id',id);
+   if(result.status==='completed'){
+    if(!result.url)return json(200,{status:'processing'});
+    const frame=job.data.meta.source_frame;
+    if(frame){
+     try{result.url=await exportAtSourceSize(db,user.id,requestId,result.url,frame);}
+     catch(error){console.warn('[Scene Remix export]',id,error.message);return json(200,{status:'export_failed'});}
+    }
+    const saved=await db.from('jobs').update({status:'completed',output_url:result.url}).eq('request_id',id);
+    if(saved.error)return json(200,{status:'processing'});
+   }
    if(result.status==='failed')await db.from('jobs').update({status:'failed'}).eq('request_id',id);
    return json(200,{status:result.status,output:result.url||null});
   }catch{return json(502,{error:'Could not check WaveSpeed status.'});}
@@ -78,9 +121,12 @@ exports.handler=async event=>{
  if(!waveKey)return json(503,{error:'WaveSpeed is not configured.'});
  const {video_url,image_urls,prompt,subject,acceptedSeconds}=body;
  if(typeof subject!=='string'||!subject.trim()||subject.length>500||!Array.isArray(image_urls)||!image_urls.length||image_urls.length>10)return json(400,{error:'Describe the person to replace and add character references.'});
- let quoted;
+ let quoted,sourceFrame;
  try{
   const [source]=await Promise.all([hf.inspect(video_url,user.id,true),...image_urls.map(url=>hf.inspect(url,user.id,false))]);
+  const {width,height}=source;
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||width*height>4096*4096)throw Error('Unsupported source frame size.');
+  sourceFrame={width,height};
   if(source.duration<4||source.duration>30)throw Error('Use a video between 4 and 30 seconds.');
   const duration=Math.round(source.duration);
   if(duration!==acceptedSeconds)return json(409,{error:'The uploaded clip needs '+duration+' output seconds. No request was submitted.'});
@@ -90,7 +136,7 @@ exports.handler=async event=>{
   if(typeof prompt!=='string'||!prompt.trim()||prompt.length>15000)throw Error('Enter a prompt of up to 15,000 characters.');
   quoted={provider_usd:duration*.08,inputs:{prompt,duration,aspect_ratio,images:image_urls,videos:[video_url],generate_audio:false}};
  }catch(error){return json(400,{error:error.message||'Invalid reference media.'});}
- const meta={provider:'wavespeed-magi-scene-pilot',provider_usd_quote:quoted.provider_usd};
+ const meta={provider:'wavespeed-magi-scene-pilot',provider_usd_quote:quoted.provider_usd,source_frame:sourceFrame};
  const row=await db.from('jobs').insert({request_id:id,user_id:user.id,kind:'video',model:magiModel,prompt,aspect:quoted.inputs.aspect_ratio,credits:0,status:'processing',meta});
  if(row.error)return row.error.code==='23505'?json(200,{requestId}):json(500,{error:'Could not save this job. No request was submitted.'});
  try{

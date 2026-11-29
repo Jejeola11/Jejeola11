@@ -562,6 +562,7 @@ async function runPilot(body,acceptedSeconds){
    status.textContent=label+' is ready. References and submission: '+handoff+'s. WaveSpeed queue and render: '+Math.round((Date.now()-queuedAt)/1000)+'s.';
    return;
   }
+  if(result.status==='export_failed')throw Error('WaveSpeed finished, but Fuse could not export at the source frame size. Check this job before generating again.');
   if(['failed','canceled','unknown'].includes(result.status))throw Error('The pilot job could not complete. Check provider history before submitting again.');
  }
  status.textContent='The provider is still processing. Check provider history before submitting again.';
