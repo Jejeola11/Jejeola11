@@ -1,9 +1,9 @@
 'use strict';
-const {randomUUID}=require('node:crypto');
+const {randomUUID,createHmac,timingSafeEqual}=require('node:crypto');
 const fs=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
-const {ffmpeg,probeDimensions,uploadToStorage}=require('./_ffmpeg');
+const {ffmpeg,probeDimensions,probeDuration,uploadToStorage}=require('./_ffmpeg');
 const {admin,getUser,json}=require('./_supabase');
 const hf=require('./_higgsfield-seedance');
 const email='riadigitals0@gmail.com';
@@ -41,6 +41,40 @@ async function exportAtSourceSize(db,userId,requestId,url,frame){
   return uploadToStorage(db,file,userId+'/create-assets/remix-'+requestId+'.mp4','video/mp4');
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 }
+function previewSignature(userId,source,preview){
+ return createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update(JSON.stringify(['remix-preview-v1',userId,source,preview])).digest();
+}
+async function prepareMotion(db,userId,urls){
+ const origin=new URL(process.env.SUPABASE_URL).origin;
+ const prefix='/storage/v1/object/public/avatars/'+userId+'/create-assets/';
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'fuse-motion-'));
+ try{
+  const files=await Promise.all(urls.map(async (value,index)=>{
+   const url=new URL(value);
+   if(url.protocol!=='https:'||url.origin!==origin||url.username||url.password||url.search||!url.pathname.startsWith(prefix)||!/^[-a-zA-Z0-9.]+$/.test(url.pathname.slice(prefix.length)))throw Error('Use references uploaded in this pilot.');
+   const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(16000)});
+   if(!r.ok)throw Error('Could not read an uploaded motion layer.');
+   const chunks=[];let size=0;
+   for await(const chunk of r.body){size+=chunk.length;if(size>24*1024*1024)throw Error('Each motion layer must be 24 MB or smaller.');chunks.push(chunk);}
+   const file=path.join(dir,index+'.mp4');
+   await fs.writeFile(file,Buffer.concat(chunks));
+   return file;
+  }));
+  const [source,depth,mask]=files;
+  const [{width,height},...durations]=await Promise.all([probeDimensions(source),...files.map(probeDuration)]);
+  const [duration]=durations;
+  if(duration<4||duration>15||width*height>1920*1080)throw Error('For the motion preview, use a 4–15 second source up to 1080p.');
+  if(durations.some(value=>!Number.isFinite(value)||Math.abs(value-duration)>0.08))throw Error('The three clips must start together and have matching durations.');
+  const out=path.join(dir,'preview.mp4');
+  const geometry='scale='+width+':'+height+',setsar=1,setpts=PTS-STARTPTS';
+  const filters='[0:v]setsar=1,setpts=PTS-STARTPTS,format=gbrp[base];[1:v]'+geometry+',format=gbrp[depth];[2:v]'+geometry+',format=gray,lut=y=if(gte(val\\,128)\\,255\\,0),format=gbrp[mask];[base][depth][mask]maskedmerge[out]';
+  await ffmpeg(['-y','-i',source,'-i',depth,'-i',mask,'-filter_complex_threads','2','-filter_complex',filters,'-map','[out]','-t',String(duration),'-an','-c:v','libx264','-pix_fmt',width%2||height%2?'yuv444p':'yuv420p','-preset','veryfast','-crf','17','-movflags','+faststart',out]);
+  const [frame,length]=await Promise.all([probeDimensions(out),probeDuration(out)]);
+  if(frame.width!==width||frame.height!==height||Math.abs(length-duration)>0.08)throw Error('The motion preview did not match the source frame size and duration.');
+  const preview=await uploadToStorage(db,out,userId+'/create-assets/motion-'+randomUUID()+'.mp4','video/mp4');
+  return {preview,token:previewSignature(userId,urls[0],preview).toString('hex')};
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+}
 exports.handler=async event=>{
  const user=await getUser(event);
  if(!user||user.email?.toLowerCase()!==email)return json(403,{error:'Pilot access is restricted.'});
@@ -52,6 +86,11 @@ exports.handler=async event=>{
  let body;
  try{body=JSON.parse(event.body);if(!body||event.body.length>(body.action==='upload-part'?1410000:32000))throw Error();}catch{return json(400,{error:'Invalid pilot request.'});}
  const {action,requestId}=body;
+ if(action==='prepare-motion'){
+  if(body.authorized!==true)return json(400,{error:'Confirm you have permission to edit the footage.'});
+  try{return json(200,await prepareMotion(db,user.id,[body.video_url,body.depth_url,body.mask_url]));}
+  catch(error){console.warn('[Scene Remix preparation]',error.message);return json(422,{error:'Could not prepare the motion preview. Check that the depth and mask match the original clip and start at the same frame.'});}
+ }
  if(action==='upload-part'||action==='upload-assemble'){
   const {transfer,index,parts,contentType,chunk}=body;
   const suffixes={'video/mp4':'.mp4','video/quicktime':'.mov','image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp'};
@@ -124,6 +163,11 @@ exports.handler=async event=>{
  let quoted,sourceFrame;
  try{
   const [source]=await Promise.all([hf.inspect(video_url,user.id,true),...image_urls.map(url=>hf.inspect(url,user.id,false))]);
+  let motionUrl=video_url;
+  if(body.motionPreview||body.motionToken){
+   if(typeof body.motionPreview!=='string'||!/^[0-9a-f]{64}$/.test(body.motionToken||'')||!timingSafeEqual(Buffer.from(body.motionToken,'hex'),previewSignature(user.id,video_url,body.motionPreview)))throw Error('Review the prepared motion clip again.');
+   motionUrl=body.motionPreview;
+  }
   const {width,height}=source;
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||width*height>4096*4096)throw Error('Unsupported source frame size.');
   sourceFrame={width,height};
@@ -134,7 +178,7 @@ exports.handler=async event=>{
   const distance=value=>{const [w,h]=value.split(':').map(Number);return Math.abs(Math.log(w/h/(source.width/source.height)));};
   const aspect_ratio=ratios.reduce((best,value)=>distance(value)<distance(best)?value:best);
   if(typeof prompt!=='string'||!prompt.trim()||prompt.length>15000)throw Error('Enter a prompt of up to 15,000 characters.');
-  quoted={provider_usd:duration*.08,inputs:{prompt,duration,aspect_ratio,images:image_urls,videos:[video_url],generate_audio:false}};
+  quoted={provider_usd:duration*.08,inputs:{prompt,duration,aspect_ratio,images:image_urls,videos:[motionUrl],generate_audio:false}};
  }catch(error){return json(400,{error:error.message||'Invalid reference media.'});}
  const meta={provider:'wavespeed-magi-scene-pilot',provider_usd_quote:quoted.provider_usd,source_frame:sourceFrame};
  const row=await db.from('jobs').insert({request_id:id,user_id:user.id,kind:'video',model:magiModel,prompt,aspect:quoted.inputs.aspect_ratio,credits:0,status:'processing',meta});
