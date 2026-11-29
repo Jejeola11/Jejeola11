@@ -44,14 +44,16 @@ async function exportAtSourceSize(db,userId,requestId,url,frame){
 function previewSignature(userId,source,preview){
  return createHmac('sha256',process.env.SUPABASE_SERVICE_ROLE_KEY).update(JSON.stringify(['remix-preview-v1',userId,source,preview])).digest();
 }
-async function prepareMotion(db,userId,urls){
+async function prepareMotion(db,userId,urls,providerLayers=false){
  const origin=new URL(process.env.SUPABASE_URL).origin;
  const prefix='/storage/v1/object/public/avatars/'+userId+'/create-assets/';
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'fuse-motion-'));
  try{
   const files=await Promise.all(urls.map(async (value,index)=>{
    const url=new URL(value);
-   if(url.protocol!=='https:'||url.origin!==origin||url.username||url.password||url.search||!url.pathname.startsWith(prefix)||!/^[-a-zA-Z0-9.]+$/.test(url.pathname.slice(prefix.length)))throw Error('Use references uploaded in this pilot.');
+   const owned=url.origin===origin&&!url.search&&url.pathname.startsWith(prefix)&&/^[-a-zA-Z0-9.]+$/.test(url.pathname.slice(prefix.length));
+   const generated=providerLayers&&index>0&&!url.port&&(url.hostname==='d2h7xmz5gqybh9.cloudfront.net'||url.hostname.endsWith('.wavespeed.ai'));
+   if(url.protocol!=='https:'||url.username||url.password||!(owned||generated))throw Error('Invalid motion layer URL.');
    const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(16000)});
    if(!r.ok)throw Error('Could not read an uploaded motion layer.');
    const chunks=[];let size=0;
@@ -75,6 +77,30 @@ async function prepareMotion(db,userId,urls){
   return {preview,token:previewSignature(userId,urls[0],preview).toString('hex')};
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 }
+const preparationModels={
+ depth:'wavespeed-ai/depth-anything/video',
+ mask:'wavespeed-ai/sam3-video'
+};
+async function waveResult(prediction){
+ const response=await fetch(waveBase+'predictions/'+encodeURIComponent(prediction)+'/result',{headers:waveHeaders,signal:AbortSignal.timeout(12000)});
+ const data=(await response.json()).data;
+ if(!response.ok||!data)throw Error('WaveSpeed status is unavailable.');
+ return data;
+}
+async function startMotionLayer(db,row,layer,inputs){
+ try{
+  const response=await fetch(waveBase+preparationModels[layer],{method:'POST',headers:waveHeaders,body:JSON.stringify(inputs),signal:AbortSignal.timeout(20000)});
+  const data=(await response.json().catch(()=>null))?.data;
+  if(response.ok&&typeof data?.id==='string'&&/^[a-zA-Z0-9_-]{6,100}$/.test(data.id)){
+   await db.from('jobs').update({meta:{...row.meta,prediction:data.id}}).eq('request_id',row.request_id);
+  }else{
+   const definite=!response.ok&&response.status<500;
+   await db.from('jobs').update({status:definite?'failed':'processing',meta:{...row.meta,submission_unknown:!definite},error_message:'WaveSpeed HTTP '+response.status}).eq('request_id',row.request_id);
+  }
+ }catch{
+  await db.from('jobs').update({meta:{...row.meta,submission_unknown:true}}).eq('request_id',row.request_id);
+ }
+}
 exports.handler=async event=>{
  const user=await getUser(event);
  if(!user||user.email?.toLowerCase()!==email)return json(403,{error:'Pilot access is restricted.'});
@@ -86,6 +112,53 @@ exports.handler=async event=>{
  let body;
  try{body=JSON.parse(event.body);if(!body||event.body.length>(body.action==='upload-part'?1410000:32000))throw Error();}catch{return json(400,{error:'Invalid pilot request.'});}
  const {action,requestId}=body;
+ if(['motion-quote','motion-start','motion-status'].includes(action)){
+  if(!waveKey)return json(503,{error:'WaveSpeed is not configured.'});
+  if(action==='motion-quote'||action==='motion-start'){
+   if(body.authorized!==true)return json(400,{error:'Confirm you have permission to edit the footage.'});
+   const subject=typeof body.subject==='string'?body.subject.trim():'';
+   if(!subject||subject.length>200)return json(400,{error:'Describe the person and any visible prop to include in the mask.'});
+   const video_url=body.video_url;
+   let source;
+   try{source=await hf.inspect(video_url,user.id,true);}
+   catch{return json(400,{error:'Could not read the source video.'});}
+   if(source.duration<4||source.duration>15||source.width*source.height>1920*1080)return json(400,{error:'Use a 4–15 second source up to 1080p.'});
+   const prepUsd=Math.ceil(source.duration)*0.015;
+   if(action==='motion-quote')return json(200,{prepUsd});
+   if(body.acceptedPrepUsd!==prepUsd||!/^[-0-9a-f]{36}$/.test(requestId||''))return json(409,{error:'Review the prep price before submitting.'});
+   const base='motion-prep:'+user.id+':'+requestId+':';
+   const rows=Object.entries(preparationModels).map(([layer,model])=>({request_id:base+layer,user_id:user.id,kind:'video',model,prompt:subject,aspect:'16:9',credits:0,status:'processing',meta:{provider:'wavespeed-motion-prep',source:video_url,layer,prep_usd:prepUsd}}));
+   const reservation=await db.from('jobs').insert(rows);
+   if(reservation.error)return reservation.error.code==='23505'?json(200,{requestId}):json(500,{error:'Could not reserve preparation. No jobs were sent.'});
+   await Promise.all(rows.map(row=>startMotionLayer(db,row,row.meta.layer,row.meta.layer==='depth'?{video:video_url}:{video:video_url,prompt:subject,apply_mask:false})));
+   return json(200,{requestId});
+  }
+  if(!/^[-0-9a-f]{36}$/.test(requestId||''))return json(400,{error:'Invalid motion preparation ID.'});
+  const base='motion-prep:'+user.id+':'+requestId+':';
+  const {data:jobs,error}=await db.from('jobs').select('request_id,status,meta,output_url').eq('user_id',user.id).in('request_id',[base+'depth',base+'mask']);
+  if(error||jobs?.length!==2)return json(404,{error:'Motion preparation not found.'});
+  const depth=jobs.find(row=>row.request_id===base+'depth'),mask=jobs.find(row=>row.request_id===base+'mask');
+  if(depth.meta?.preview)return json(200,{status:'completed',...depth.meta.preview});
+  if(jobs.some(row=>row.status==='failed'))return json(200,{status:'failed',error:'A preparation job was declined. Check the existing WaveSpeed jobs before starting another.'});
+  if(jobs.some(row=>row.meta?.submission_unknown))return json(200,{status:'unknown',error:'A preparation submission could not be confirmed. Check WaveSpeed history before trying again.'});
+  if(jobs.some(row=>!row.meta?.prediction))return json(200,{status:'processing'});
+  let results;
+  try{results=await Promise.all([depth,mask].map(row=>waveResult(row.meta.prediction)));}
+  catch{return json(200,{status:'processing'});}
+  if(results.some(result=>['failed','canceled','cancelled','timeout','deleted'].includes(result.status)))return json(200,{status:'failed',error:'A WaveSpeed preparation job failed. No MAGI-2 job was submitted.'});
+  if(results.some(result=>result.status!=='completed'))return json(200,{status:'processing'});
+  const layers=results.map(result=>result.outputs?.find(value=>typeof value==='string'));
+  if(layers.some(url=>!url))return json(200,{status:'failed',error:'WaveSpeed finished without both motion layers.'});
+  try{
+   const preview=await prepareMotion(db,user.id,[depth.meta.source,...layers],true);
+   await db.from('jobs').update({status:'completed',output_url:preview.preview,meta:{...depth.meta,preview}}).eq('request_id',depth.request_id);
+   await db.from('jobs').update({status:'completed'}).eq('request_id',mask.request_id);
+   return json(200,{status:'completed',...preview});
+  }catch(error){
+   console.warn('[Scene Remix auto preparation]',error.message);
+   return json(200,{status:'failed',error:'The depth and mask could not be aligned to the source. No MAGI-2 job was submitted.'});
+  }
+ }
  if(action==='prepare-motion'){
   if(body.authorized!==true)return json(400,{error:'Confirm you have permission to edit the footage.'});
   try{return json(200,await prepareMotion(db,user.id,[body.video_url,body.depth_url,body.mask_url]));}
@@ -164,7 +237,7 @@ exports.handler=async event=>{
  try{
   const [source]=await Promise.all([hf.inspect(video_url,user.id,true),...image_urls.map(url=>hf.inspect(url,user.id,false))]);
   let motionUrl=video_url;
-  if(body.motionPreview||body.motionToken){
+  {
    if(typeof body.motionPreview!=='string'||!/^[0-9a-f]{64}$/.test(body.motionToken||'')||!timingSafeEqual(Buffer.from(body.motionToken,'hex'),previewSignature(user.id,video_url,body.motionPreview)))throw Error('Review the prepared motion clip again.');
    motionUrl=body.motionPreview;
   }

@@ -183,9 +183,11 @@
 <button type="button" id="remixPilotMagi" hidden>Generate MAGI‑2 · 1080p</button>
 <fieldset style="margin:12px 0">
 <legend>Subject-only motion preview</legend>
-<p>Add a depth clip and a white-on-black dancer mask aligned to your source (4–15 seconds, up to 1080p). Mask the dancer and any bag or strap that should be replaced.</p>
+<p>Use a 4–15 second source up to 1080p. In the subject field, include the dancer and any bag or strap to replace. Fuse can prepare both layers through WaveSpeed after showing the price.</p>
+<details><summary>Use existing depth and mask files</summary>
 <label>Depth video <input id="remixDepth" type="file" accept="video/mp4,video/quicktime"></label>
 <label>Subject mask video <input id="remixMask" type="file" accept="video/mp4,video/quicktime"></label>
+</details>
 <label><input id="remixRights" type="checkbox"> I have permission to edit this footage.</label>
 <button type="button" id="remixPrepare">Prepare motion preview</button>
 <video id="remixMotionPreview" controls playsinline hidden style="max-width:100%"></video>
@@ -561,17 +563,40 @@ for(const field of [video,depthInput,maskInput])field.addEventListener('change',
 document.getElementById('remixPrepare').onclick=async function(){
  if(pilotBusy)return;
  const source=video.files[0],depth=depthInput.files[0],mask=maskInput.files[0];
- if(!source||!depth||!mask||!document.getElementById('remixRights').checked){status.textContent='Add the three clips and confirm you have permission to edit them.';return;}
+ if(!source||Boolean(depth)!==Boolean(mask)||!document.getElementById('remixRights').checked){status.textContent='Add the source, confirm permission and provide both layers if using your own.';return;}
+ const subject=document.getElementById('remixTarget').value.trim();
+ if(!depth&&!subject){status.textContent='Describe the person to replace before preparing.';return;}
  resetMotion();
  pilotBusy=true;
  this.disabled=true;
  try{
   const session=await Fuse.session();
-  const [video_url,[depth_url,mask_url]]=await uploadPilotReferences([source,depth,mask],session.user.id);
-  status.textContent='Combining source, depth and subject mask…';
-  const result=await magiRequest({action:'prepare-motion',video_url,depth_url,mask_url,authorized:true});
+  const [video_url,layers]=await uploadPilotReferences(depth?[source,depth,mask]:[source],session.user.id);
+  let result;
+  if(depth){
+   const [depth_url,mask_url]=layers;
+   status.textContent='Combining source, depth and subject mask…';
+   result=await magiRequest({action:'prepare-motion',video_url,depth_url,mask_url,authorized:true});
+  }else{
+   const body={video_url,subject,authorized:true};
+   const quote=await magiRequest({...body,action:'motion-quote'});
+   if(source!==video.files[0]||depthInput.files.length||maskInput.files.length||!document.getElementById('remixRights').checked)return;
+   const estimate=(Math.ceil(quote.prepUsd*100-1e-9)/100).toFixed(2);
+   if(!window.confirm('Prepare the WaveSpeed depth and subject mask? Estimated total: $'+estimate+'. MAGI‑2 video generation is a separate confirmation.')){status.textContent='Motion preparation canceled.';return;}
+   const requestId=crypto.randomUUID();
+   status.textContent='Submitting depth and subject mask jobs…';
+   await magiRequest({...body,action:'motion-start',requestId,acceptedPrepUsd:quote.prepUsd});
+   for(let attempt=0;attempt<100;attempt++){
+    status.textContent='Preparing depth and subject mask…';
+    await new Promise(resolve=>setTimeout(resolve,3000));
+    try{result=await magiRequest({action:'motion-status',requestId});}catch{continue;}
+    if(result.status==='completed')break;
+    if(result.status==='failed'||result.status==='unknown')throw Error(result.error);
+   }
+   if(result?.status!=='completed')throw Error('Preparation is still pending. Check WaveSpeed before paying for another attempt.');
+  }
   if(source!==video.files[0]||depth!==depthInput.files[0]||mask!==maskInput.files[0]){status.textContent='References changed. Prepare the new preview.';return;}
-  preparedMotion={source,preview:result.preview,token:result.token};
+  preparedMotion={source,subject,preview:result.preview,token:result.token};
   motionPlayer.src=result.preview;
   motionPlayer.hidden=false;
   review.hidden=false;
@@ -606,8 +631,8 @@ async function runPilot(body,acceptedSeconds){
 }
 const generateRemix=async function(pilotAction){if(pilotBusy)return;if(!valid||!attachments.length){status.textContent='Add a reference video and at least one image.';return}let acceptedSeconds,approvedMotion;
 if(pilotAction){
- if(depthInput.files.length||maskInput.files.length){
-  if(!preparedMotion||preparedMotion.source!==video.files[0]||!approve.checked){status.textContent='Prepare and approve the motion preview before generating.';return;}
+ {
+  if(!preparedMotion||preparedMotion.source!==video.files[0]||preparedMotion.subject!==target.value.trim()||!approve.checked){status.textContent='Prepare and approve the motion preview before generating.';return;}
   approvedMotion=preparedMotion;
  }
  if(!Number.isFinite(pilotSeconds)||pilotSeconds<4||pilotSeconds>30){status.textContent='Wait for the preview to load, then use a clip between 4 and 30 seconds.';return;}
@@ -618,7 +643,7 @@ this.disabled=true;pilotBusy=!!pilotAction;try{const subject=target.value.trim()
 if(error)throw error;
 const url=bucket.getPublicUrl(path).data.publicUrl;uploaded.set(file,{user:session.user.id,url});return url};status.textContent='Uploading references…';const imageFiles=attachments.map(x=>x.file),source=video.files[0],resolution=document.getElementById('remixResolution').value;const draft=custom&&prompt.value!==lastDraft?custom:['VIDEO REFERENCE: @(video_1)',...imageFiles.map((_,i)=>'ATTACHMENT '+(i+1)+': @(image_'+(i+1)+')'),'Replace only '+subject+(imageFiles.length===1?' with the character in @(image_1).':' using the attached references in order. Match each reference to its corresponding look in the video.'),'Preserve the original performance, timing, background, camera, edits and audio. Keep identity consistent. Avoid blended faces, duplicates and distortions.'].join('\n\n');const [video_url,image_urls]=pilotAction
  ? await uploadPilotReferences([source,...imageFiles],session.user.id)
- : await Promise.all([upload(source),Promise.all(imageFiles.map(upload))]);if(pilotAction){const pilotPrompt=(custom&&prompt.value!==lastDraft?custom:'Replace only '+subject+' with the person shown in the reference images. Use the references as different views of the same identity. Preserve the source movement, timing, camera, background, and all other people.').replaceAll(/@\(video_(\d+)\)/g,'@Video $1').replaceAll(/@\(image_(\d+)\)/g,'@Image $1');await runPilot({video_url,image_urls,prompt:pilotPrompt,subject,...(approvedMotion?{motionPreview:approvedMotion.preview,motionToken:approvedMotion.token}:{})},acceptedSeconds);return;}status.textContent='Checking credit price…';const body={model:'higgsfield/genjutsu-light/motion-transfer/v1.0',inputs:{video_url,image_urls,prompt:draft,resolution}};const quote=await Fuse.api('remix-generate',{...body,quote:true});if(quote.credits!==displayed){document.getElementById('remixEstimate').textContent='✦ '+quote.credits;status.textContent='Price updated. Tap Generate to start your remix.';return;}if(!window.startFuseRemixChat)throw Error('Chat is still loading. Try again in a moment.');await window.startFuseRemixChat(body,quote.credits,[{name:'Reference video',kind:'video',url:video_url},...image_urls.map((url,i)=>({name:'Attachment '+(i+1),kind:'image',url}))]);status.textContent='';}catch(e){status.textContent=e.message||'Could not generate the remix.'}finally{this.disabled=false;pilotBusy=false}};
+ : await Promise.all([upload(source),Promise.all(imageFiles.map(upload))]);if(pilotAction){const pilotPrompt=(custom&&prompt.value!==lastDraft?custom:'Replace only '+subject+' with the person shown in the reference images. Use the references as different views of the same identity. Preserve the source movement, timing, camera, background, and all other people.').replaceAll(/@\(video_(\d+)\)/g,'@Video $1').replaceAll(/@\(image_(\d+)\)/g,'@Image $1');await runPilot({video_url,image_urls,prompt:approvedMotion?'The video is a motion and scene reference. Replace its depth-rendered subject using the supplied character images. '+pilotPrompt:pilotPrompt,subject,...(approvedMotion?{motionPreview:approvedMotion.preview,motionToken:approvedMotion.token}:{})},acceptedSeconds);return;}status.textContent='Checking credit price…';const body={model:'higgsfield/genjutsu-light/motion-transfer/v1.0',inputs:{video_url,image_urls,prompt:draft,resolution}};const quote=await Fuse.api('remix-generate',{...body,quote:true});if(quote.credits!==displayed){document.getElementById('remixEstimate').textContent='✦ '+quote.credits;status.textContent='Price updated. Tap Generate to start your remix.';return;}if(!window.startFuseRemixChat)throw Error('Chat is still loading. Try again in a moment.');await window.startFuseRemixChat(body,quote.credits,[{name:'Reference video',kind:'video',url:video_url},...image_urls.map((url,i)=>({name:'Attachment '+(i+1),kind:'image',url}))]);status.textContent='';}catch(e){status.textContent=e.message||'Could not generate the remix.'}finally{this.disabled=false;pilotBusy=false}};
 document.getElementById('remixGenerate').onclick=function(){return generateRemix.call(this);};
 document.getElementById('remixPilotMagi').onclick=function(){return generateRemix.call(this,'magi');};
 
