@@ -252,9 +252,11 @@ exports.handler=async event=>{
  try{
   const [source]=await Promise.all([hf.inspect(video_url,user.id,true),...image_urls.map(url=>hf.inspect(url,user.id,false))]);
   let motionUrl=video_url;
-  {
+  if(body.motionMode==='prepared'){
    if(typeof body.motionPreview!=='string'||!/^[0-9a-f]{64}$/.test(body.motionToken||'')||!timingSafeEqual(Buffer.from(body.motionToken,'hex'),previewSignature(user.id,video_url,body.motionPreview)))throw Error('Review the prepared motion clip again.');
    motionUrl=body.motionPreview;
+  }else if(body.motionMode!=='original'||body.motionPreview||body.motionToken){
+   throw Error('Choose the original video or an approved motion preview.');
   }
   const {width,height}=source;
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||width*height>4096*4096)throw Error('Unsupported source frame size.');
