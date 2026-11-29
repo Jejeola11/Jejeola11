@@ -50,12 +50,12 @@
  remove.addEventListener('click',()=>{clearFace();status.textContent='Face removed.';file.focus();});
  window.addEventListener('pagehide',()=>{if(previewURL)URL.revokeObjectURL(previewURL);});
  const generateButton=root.querySelector('.influencer-generate');
- generateButton.textContent='Generate ✦ 8';
- generateButton.setAttribute('aria-label','Generate influencer sheet for 8 credits');
+ generateButton.textContent='Generate ✦ 6';
+ generateButton.setAttribute('aria-label','Generate influencer sheet for 6 credits');
  const lowNotice=document.createElement('aside');lowNotice.className='influencer-credit-notice';lowNotice.hidden=true;
  lowNotice.innerHTML='<span aria-hidden="true">◆</span><strong>Credits are running low</strong><a href="/credits">Top Up</a>';
  generateButton.after(lowNotice);
- function showLowCredits(balance){lowNotice.hidden=false;lowNotice.title=Number.isFinite(balance)?balance+' credits available · 8 needed':'';status.textContent='You need 8 credits to generate an influencer.';}
+ function showLowCredits(balance){lowNotice.hidden=false;lowNotice.title=Number.isFinite(balance)?balance+' credits available · 6 needed':'';status.textContent='You need 6 credits to generate an influencer.';}
 
  function requestFor(mode) {
   const scratch=window.FuseInfluencerScratch;
@@ -124,7 +124,7 @@
    if(!session?.access_token)throw Error('Please sign in again.');
    lowNotice.hidden=true;
    const balance=Number(await Fuse.balance());
-   if(Number.isFinite(balance)&&balance<8){showLowCredits(balance);return;}
+   if(Number.isFinite(balance)&&balance<6){showLowCredits(balance);return;}
    const mode=root.dataset.mode||'me';
    const reference=mode==='me'?faceFile:window.FuseInfluencerScratch.getStyleFile();
    if(mode==='me'&&!reference)throw Error('Add your face first, or select Build From Scratch.');
@@ -137,13 +137,13 @@
    const sheets=await artworkSheets(selectedCards),referenceCount=sheets.length+(reference?1:0);
    if(referenceCount>14)throw Error('Too many setting images were selected. Choose fewer features.');
    const quote=await Fuse.api('generate',{...request,quote:true,reference_image_count:referenceCount});
-   if(quote.credits!==8)throw Error('The influencer credit price changed. Please refresh before generating.');
+   if(quote.credits!==6)throw Error('The influencer credit price changed. Please refresh before generating.');
    status.textContent='Uploading your selected image references…';
    const urls=[];
    if(reference)urls.push(await uploadReference(reference,session));
    for(const sheet of sheets)urls.push(await uploadReference(sheet,session));
    status.textContent='Starting your influencer…';
-   window.dispatchEvent(new CustomEvent('fuse-influencer-generate',{detail:{request,credits:8,referenceUrls:urls,mode,selections,customPrompt}}));
+   window.dispatchEvent(new CustomEvent('fuse-influencer-generate',{detail:{request,credits:6,referenceUrls:urls,mode,selections,customPrompt}}));
   }catch(error){if(error.code==='NO_CREDITS'||error.status===402)showLowCredits(0);else status.textContent=error.message||'Could not generate the influencer.';}
   finally{generateButton.disabled=false;}
  });
