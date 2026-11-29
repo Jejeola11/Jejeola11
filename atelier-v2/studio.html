@@ -496,13 +496,22 @@ function sendPilotReference(url,file,progress){
   xhr.send(file);
  });
 }
-async function relayPilotReference(file,progress){
- const size=256*1024,parts=Math.ceil(file.size/size),transfer=crypto.randomUUID();
+async function relayPilotReference(file,progress,user){
+ const size=256*1024,parts=Math.ceil(file.size/size);
  if(parts<1||parts>80)throw Error('Use a reference of 20 MB or less for the mobile uploader');
  const contentType=file.type;
- let next=0,uploadedBytes=0;
- const worker=async()=>{while(next<parts){
-  const index=next++;
+ const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()));
+ const key='fuse.remix.upload.v2:'+user+':'+contentType+':'+Array.from(digest,byte=>byte.toString(16).padStart(2,'0')).join('');
+ let resume;
+ try{resume=JSON.parse(sessionStorage.getItem(key)||'null');}catch{}
+ const transfer=resume?.transfer||crypto.randomUUID();
+ const received=new Set(resume?.received||[]);
+ const record=()=>{try{sessionStorage.setItem(key,JSON.stringify({transfer,received:[...received]}));}catch{}};
+ record();
+ let uploadedBytes=[...received].reduce((sum,index)=>sum+Math.min(size,file.size-index*size),0);
+ progress(uploadedBytes);
+ for(let index=0;index<parts;index++){
+  if(received.has(index))continue;
   const blob=file.slice(index*size,(index+1)*size);
   const chunk=await new Promise((resolve,reject)=>{
    const reader=new FileReader();
@@ -514,18 +523,20 @@ async function relayPilotReference(file,progress){
   for(let attempt=0;;attempt++){
    try{await magiRequest(part);break;}
    catch(error){
-    if(attempt>=2)throw Error('Upload piece '+(index+1)+' of '+parts+': '+error.message);
-    await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+    if(attempt>=4)throw Error('Upload paused at piece '+(index+1)+' of '+parts+'. Tap Prepare again in this tab to resume. '+error.message);
+    await new Promise(resolve=>setTimeout(resolve,750*2**attempt));
    }
   }
+  received.add(index);
+  record();
   uploadedBytes+=blob.size;
   progress(uploadedBytes);
- }};
- const results=await Promise.allSettled(Array.from({length:Math.min(2,parts)},worker));
- const failed=results.find(result=>result.status==='rejected');
- if(failed)throw failed.reason;
- try{return await magiRequest({action:'upload-assemble',transfer,contentType,parts});}
- catch(error){throw Error('Could not assemble the uploaded pieces: '+error.message);}
+ }
+ try{
+  const result=await magiRequest({action:'upload-assemble',transfer,contentType,parts});
+  try{sessionStorage.removeItem(key);}catch{}
+  return result;
+ }catch(error){throw Error('Could not assemble the uploaded pieces: '+error.message);}
 }
 async function uploadPilotReferences(files,user){
  const progress=files.map(()=>0),done=files.map(()=>0);
@@ -538,7 +549,7 @@ async function uploadPilotReferences(files,user){
   let ticket;
   const relay=()=>relayPilotReference(prepared,loaded=>{
    if(active)status.textContent='Uploading '+label.toLowerCase()+' through Fuse · '+Math.round(loaded/prepared.size*100)+'%';
-  });
+  },user);
   try{
    if(window.matchMedia('(pointer: coarse)').matches&&prepared.size<=20*1024*1024)ticket=await relay();
    else{
