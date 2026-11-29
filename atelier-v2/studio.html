@@ -484,6 +484,24 @@ function sendPilotReference(url,file,progress){
   xhr.send(file);
  });
 }
+async function relayPilotReference(file,progress){
+ const size=1024*1024,parts=Math.ceil(file.size/size),transfer=crypto.randomUUID();
+ if(parts<1||parts>20)throw Error('Use a smaller reference for the mobile upload fallback');
+ const contentType=file.type;
+ for(let index=0;index<parts;index++){
+  const blob=file.slice(index*size,(index+1)*size);
+  const chunk=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result.split(',')[1]);
+   reader.onerror=()=>reject(Error('Could not read the reference file'));
+   reader.readAsDataURL(blob);
+  });
+  const part={action:'upload-part',transfer,contentType,parts,index,chunk};
+  try{await magiRequest(part);}catch{await magiRequest(part);}
+  progress(Math.min(file.size,(index+1)*size));
+ }
+ return magiRequest({action:'upload-assemble',transfer,contentType,parts});
+}
 async function uploadPilotReferences(files,user){
  const progress=files.map(()=>0),done=files.map(()=>0);
  let active=true;
@@ -495,18 +513,16 @@ async function uploadPilotReferences(files,user){
   let ticket;
   try{
    ticket=await magiRequest({action:'upload',contentType:prepared.type});
-   for(let attempt=0;;attempt++){
-    try{
+   try{
      await sendPilotReference(ticket.uploadUrl,prepared,loaded=>{
       progress[index]=Math.min(100,Math.round(loaded/prepared.size*100));
       if(active)status.textContent='Uploading references · '+files.map((_,i)=>(i===0?'Video':'Sheet '+i)+' '+(done[i]?'ready':progress[i]+'%')).join(' · ');
      });
-     break;
-    }catch(error){
-     if(attempt||!error.retryable)throw error;
-     if(active)status.textContent='Reconnecting '+label.toLowerCase()+' upload…';
-     await new Promise(resolve=>setTimeout(resolve,1200));
-    }
+   }catch(error){
+    if(!error.retryable)throw error;
+    ticket=await relayPilotReference(prepared,loaded=>{
+     if(active)status.textContent='Uploading '+label.toLowerCase()+' through Fuse · '+Math.round(loaded/prepared.size*100)+'%';
+    });
    }
   }catch(error){throw Error(label+' upload stopped: '+error.message+'. No MAGI‑2 generation was submitted.');}
   done[index]=1;

@@ -13,8 +13,34 @@ exports.handler=async event=>{
  if(event.httpMethod==='GET')return json(200,{enabled:!!hf.key()});
  if(event.httpMethod!=='POST')return json(405,{error:'Method not allowed.'});
  let body;
- try{body=JSON.parse(event.body);if(!body||event.body.length>32000)throw Error();}catch{return json(400,{error:'Invalid pilot request.'});}
+ try{body=JSON.parse(event.body);if(!body||event.body.length>(body.action==='upload-part'?1410000:32000))throw Error();}catch{return json(400,{error:'Invalid pilot request.'});}
  const {action,requestId}=body;
+ if(action==='upload-part'||action==='upload-assemble'){
+  const {transfer,index,parts,contentType,chunk}=body;
+  const suffixes={'video/mp4':'.mp4','video/quicktime':'.mov','image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp'};
+  if(!/^[0-9a-f-]{36}$/.test(transfer||'')||!Object.hasOwn(suffixes,contentType)||!Number.isInteger(parts)||parts<1||parts>20)return json(400,{error:'Invalid reference transfer.'});
+  const bucket=db.storage.from('avatars');
+  const prefix=user.id+'/create-assets/'+transfer;
+  const path=prefix+suffixes[contentType];
+  const names=Array.from({length:parts},(_,i)=>prefix+'-part-'+i);
+  if(action==='upload-part'){
+   if(!Number.isInteger(index)||index<0||index>=parts||typeof chunk!=='string'||chunk.length>1400000||!/^[A-Za-z0-9+/]+={0,2}$/.test(chunk))return json(400,{error:'Invalid reference piece.'});
+   const bytes=Buffer.from(chunk,'base64');
+   if(!bytes.length||bytes.length>1024*1024||(index<parts-1&&bytes.length!==1024*1024))return json(400,{error:'Invalid reference piece size.'});
+   const {error}=await bucket.upload(names[index],bytes,{contentType:'application/octet-stream',upsert:true});
+   return error?json(502,{error:'Storage could not save the reference piece.'}):json(200,{ok:true});
+  }
+  const chunks=await Promise.all(names.map(async name=>{
+   const {data,error}=await bucket.download(name);
+   if(error||!data||data.size>1024*1024)throw Error('A reference piece could not be read.');
+   return Buffer.from(await data.arrayBuffer());
+  })).catch(()=>null);
+  if(!chunks)return json(502,{error:'A reference piece could not be read.'});
+  const {error}=await bucket.upload(path,Buffer.concat(chunks),{contentType,upsert:true});
+  if(error)return json(502,{error:'Storage could not assemble the reference.'});
+  await bucket.remove(names);
+  return json(200,{publicUrl:bucket.getPublicUrl(path).data.publicUrl});
+ }
  if(action==='upload'){
   if(!hf.key())return json(503,{error:'The Higgsfield connection is unavailable.'});
   const bucket=db.storage.from('avatars');
