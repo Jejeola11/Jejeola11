@@ -80,8 +80,7 @@ exports.handler=async event=>{
  if(typeof subject!=='string'||!subject.trim()||subject.length>500||!Array.isArray(image_urls)||!image_urls.length||image_urls.length>10)return json(400,{error:'Describe the person to replace and add character references.'});
  let quoted;
  try{
-  const source=await hf.inspect(video_url,user.id,true);
-  await Promise.all(image_urls.map(url=>hf.inspect(url,user.id,false)));
+  const [source]=await Promise.all([hf.inspect(video_url,user.id,true),...image_urls.map(url=>hf.inspect(url,user.id,false))]);
   if(source.duration<4||source.duration>30)throw Error('Use a video between 4 and 30 seconds.');
   const duration=Math.round(source.duration);
   if(duration!==acceptedSeconds)return json(409,{error:'The uploaded clip needs '+duration+' output seconds. No request was submitted.'});

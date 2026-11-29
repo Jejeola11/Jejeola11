@@ -473,14 +473,14 @@ function sendPilotReference(url,file,progress){
   xhr.open('PUT',url);
   xhr.setRequestHeader('Content-Type',file.type||'application/octet-stream');
   let timer;
-  const watch=()=>{clearTimeout(timer);timer=setTimeout(()=>xhr.abort(),60000);};
+  const watch=(delay=20000)=>{clearTimeout(timer);timer=setTimeout(()=>xhr.abort(),delay);};
   const finish=(error)=>{clearTimeout(timer);if(error)reject(error);else resolve();};
   xhr.upload.onprogress=event=>{watch();progress(event.loaded);};
-  xhr.upload.onload=watch;
+  xhr.upload.onload=()=>watch();
   xhr.onload=()=>finish(xhr.status>=200&&xhr.status<300?null:Object.assign(Error('storage returned HTTP '+xhr.status),{retryable:xhr.status>=500||xhr.status===429}));
   xhr.onerror=()=>finish(Object.assign(Error('the connection dropped'),{retryable:true}));
-  xhr.onabort=()=>finish(Object.assign(Error('the transfer stalled for 60 seconds'),{retryable:true}));
-  watch();
+  xhr.onabort=()=>finish(Object.assign(Error('the transfer stopped making progress'),{retryable:true}));
+  watch(8000);
   xhr.send(file);
  });
 }
@@ -488,7 +488,9 @@ async function relayPilotReference(file,progress){
  const size=1024*1024,parts=Math.ceil(file.size/size),transfer=crypto.randomUUID();
  if(parts<1||parts>20)throw Error('Use a smaller reference for the mobile upload fallback');
  const contentType=file.type;
- for(let index=0;index<parts;index++){
+ let next=0,uploadedBytes=0;
+ const worker=async()=>{while(next<parts){
+  const index=next++;
   const blob=file.slice(index*size,(index+1)*size);
   const chunk=await new Promise((resolve,reject)=>{
    const reader=new FileReader();
@@ -498,8 +500,12 @@ async function relayPilotReference(file,progress){
   });
   const part={action:'upload-part',transfer,contentType,parts,index,chunk};
   try{await magiRequest(part);}catch{await magiRequest(part);}
-  progress(Math.min(file.size,(index+1)*size));
- }
+  uploadedBytes+=blob.size;
+  progress(uploadedBytes);
+ }};
+ const results=await Promise.allSettled(Array.from({length:Math.min(2,parts)},worker));
+ const failed=results.find(result=>result.status==='rejected');
+ if(failed)throw failed.reason;
  return magiRequest({action:'upload-assemble',transfer,contentType,parts});
 }
 async function uploadPilotReferences(files,user){
@@ -540,17 +546,20 @@ async function runPilot(body,acceptedSeconds){
  const requestId=crypto.randomUUID();
  const label='WaveSpeed MAGI‑2 1080p generation';
  pilotResult.hidden=true;pilotResult.removeAttribute('src');
- status.textContent='Submitting '+label+'…';
+ const submittedAt=Date.now();
+ status.textContent='Checking references and submitting to WaveSpeed…';
  await magiRequest({...body,action:'magi',requestId,acceptedSeconds,confirm:true});
+ const queuedAt=Date.now();
+ const handoff=Math.round((queuedAt-submittedAt)/1000);
  for(let attempt=0;attempt<100;attempt++){
-  status.textContent='Processing '+label+'…';
+  status.textContent='WaveSpeed queue and render · '+Math.floor((Date.now()-queuedAt)/1000)+'s';
   await new Promise(resolve=>setTimeout(resolve,3000));
   let result;
   try{result=await magiRequest({action:'status',requestId});}catch{continue;}
   if(result.status==='completed'){
    if(!result.output)throw Error('The provider completed without a video URL.');
    pilotResult.src=result.output;pilotResult.hidden=false;
-   status.textContent=label+' is ready. Compare identity and motion against the source clip.';
+   status.textContent=label+' is ready. References and submission: '+handoff+'s. WaveSpeed queue and render: '+Math.round((Date.now()-queuedAt)/1000)+'s.';
    return;
   }
   if(['failed','canceled','unknown'].includes(result.status))throw Error('The pilot job could not complete. Check provider history before submitting again.');
