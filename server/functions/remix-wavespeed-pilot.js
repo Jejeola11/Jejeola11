@@ -1,4 +1,5 @@
 'use strict';
+const {randomUUID}=require('node:crypto');
 const {admin,getUser,json}=require('./_supabase');
 const hf=require('./_higgsfield-seedance');
 const email='riadigitals0@gmail.com';
@@ -14,6 +15,14 @@ exports.handler=async event=>{
  let body;
  try{body=JSON.parse(event.body);if(!body||event.body.length>32000)throw Error();}catch{return json(400,{error:'Invalid pilot request.'});}
  const {action,requestId}=body;
+ if(action==='upload'){
+  if(!hf.key())return json(503,{error:'The Higgsfield connection is unavailable.'});
+  const bucket=db.storage.from('avatars');
+  const path=user.id+'/create-assets/'+randomUUID();
+  const {data,error}=await bucket.createSignedUploadUrl(path,{upsert:true});
+  if(error||!data?.signedUrl)return json(502,{error:'Could not prepare reference storage. No generation was submitted.'});
+  return json(200,{uploadUrl:data.signedUrl,publicUrl:bucket.getPublicUrl(path).data.publicUrl});
+ }
  if(!/^[a-f0-9-]{36}$/.test(requestId||''))return json(400,{error:'Invalid pilot job ID.'});
  const id='scene-pilot:'+user.id+':'+requestId;
  if(action==='status'){
@@ -28,7 +37,7 @@ exports.handler=async event=>{
    if(result.status==='completed')await db.from('jobs').update({status:'completed',output_url:result.url}).eq('request_id',id);
    if(result.status==='failed')await db.from('jobs').update({status:'failed'}).eq('request_id',id);
    return json(200,{status:result.status,output:result.url||null});
-  }catch{return json(502,{error:'Could not check WaveSpeed status.'});}
+  }catch{return json(502,{error:'Could not check Higgsfield status.'});}
  }
  if(action!=='magi'||body.confirm!==true)return json(400,{error:'Confirm the MAGI-2 request.'});
  if(!hf.key())return json(503,{error:'The Higgsfield connection is unavailable.'});

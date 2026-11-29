@@ -450,6 +450,76 @@ async function magiRequest(body){
  if(!response.ok)throw Error(result.error||'MAGI‑2 request could not be completed.');
  return result;
 }
+async function preparePilotReference(file){
+ if(!file.type.startsWith('image/'))return file;
+ let bitmap;
+ try{
+  bitmap=await createImageBitmap(file);
+  const scale=Math.min(1,1440/Math.max(bitmap.width,bitmap.height));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+  canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return file;
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  const optimized=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.9));
+  return optimized&&optimized.size<file.size?optimized:file;
+ }catch{return file;}
+ finally{bitmap?.close();}
+}
+function sendPilotReference(url,file,progress){
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();
+  xhr.open('PUT',url);
+  xhr.setRequestHeader('Content-Type',file.type||'application/octet-stream');
+  let timer;
+  const watch=()=>{clearTimeout(timer);timer=setTimeout(()=>xhr.abort(),60000);};
+  const finish=(error)=>{clearTimeout(timer);if(error)reject(error);else resolve();};
+  xhr.upload.onprogress=event=>{watch();progress(event.loaded);};
+  xhr.upload.onload=watch;
+  xhr.onload=()=>finish(xhr.status>=200&&xhr.status<300?null:Object.assign(Error('storage returned HTTP '+xhr.status),{retryable:xhr.status>=500||xhr.status===429}));
+  xhr.onerror=()=>finish(Object.assign(Error('the connection dropped'),{retryable:true}));
+  xhr.onabort=()=>finish(Object.assign(Error('the transfer stalled for 60 seconds'),{retryable:true}));
+  watch();
+  xhr.send(file);
+ });
+}
+async function uploadPilotReferences(files,user){
+ const progress=files.map(()=>0),done=files.map(()=>0);
+ let active=true;
+ const transfer=async (file,index)=>{
+  const existing=uploaded.get(file);
+  if(existing?.user===user)return existing.url;
+  const prepared=await preparePilotReference(file);
+  const label=index===0?'Video':'Character sheet '+index;
+  let ticket;
+  try{
+   ticket=await magiRequest({action:'upload'});
+   for(let attempt=0;;attempt++){
+    try{
+     await sendPilotReference(ticket.uploadUrl,prepared,loaded=>{
+      progress[index]=Math.min(100,Math.round(loaded/prepared.size*100));
+      if(active)status.textContent='Uploading references · '+files.map((_,i)=>(i===0?'Video':'Sheet '+i)+' '+(done[i]?'ready':progress[i]+'%')).join(' · ');
+     });
+     break;
+    }catch(error){
+     if(attempt||!error.retryable)throw error;
+     if(active)status.textContent='Reconnecting '+label.toLowerCase()+' upload…';
+     await new Promise(resolve=>setTimeout(resolve,1200));
+    }
+   }
+  }catch(error){throw Error(label+' upload stopped: '+error.message+'. No MAGI‑2 generation was submitted.');}
+  done[index]=1;
+  uploaded.set(file,{user,url:ticket.publicUrl});
+  return ticket.publicUrl;
+ };
+ const results=await Promise.allSettled(files.map(transfer));
+ active=false;
+ const failure=results.find(result=>result.status==='rejected');
+ if(failure)throw failure.reason;
+ const [source,...images]=results.map(result=>result.value);
+ return [source,images];
+}
 async function runPilot(body,acceptedSeconds){
  const requestId=crypto.randomUUID();
  const label='Higgsfield MAGI‑2 1080p generation';
@@ -459,7 +529,8 @@ async function runPilot(body,acceptedSeconds){
  for(let attempt=0;attempt<100;attempt++){
   status.textContent='Processing '+label+'…';
   await new Promise(resolve=>setTimeout(resolve,3000));
-  const result=await magiRequest({action:'status',requestId});
+  let result;
+  try{result=await magiRequest({action:'status',requestId});}catch{continue;}
   if(result.status==='completed'){
    if(!result.output)throw Error('The provider completed without a video URL.');
    pilotResult.src=result.output;pilotResult.hidden=false;
@@ -476,20 +547,10 @@ if(pilotAction){
  acceptedSeconds=Math.round(pilotSeconds);
  if(!window.confirm('Generate one MAGI‑2 video? '+acceptedSeconds+' output seconds · $'+(acceptedSeconds*.08).toFixed(2)+' estimated Higgsfield charge.'))return;
 }
-this.disabled=true;pilotBusy=!!pilotAction;try{const subject=target.value.trim(),custom=prompt.value.trim();if(!subject&&(!custom||prompt.value===lastDraft)){status.textContent='Describe who to replace under the reference video.';target.focus();return;}const displayed=Number(document.getElementById('remixEstimate').textContent.match(/\d+/)?.[0]);const sb=await Fuse.client(),session=await Fuse.session();const upload=async file=>{if(uploaded.get(file)?.user===session.user.id)return uploaded.get(file).url;const path=session.user.id+'/create-assets/'+crypto.randomUUID();const bucket=sb.storage.from('avatars');if(pilotAction){
- const endpoint=new URL(bucket.getPublicUrl(path).data.publicUrl);
- endpoint.search='';
- endpoint.pathname='/storage/v1/object/avatars/'+path;
- const response=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{authorization:'Bearer '+session.access_token,apikey:sb.supabaseKey,'Content-Type':file.type||'application/octet-stream'},body:file,signal:AbortSignal.timeout(45000)});
- if(!response.ok){
-  const error=await response.json().catch(()=>null);
-  throw Error((file===video.files[0]?'Video':'Character image')+' upload failed ('+response.status+'): '+(error?.message||'Storage could not accept the file.')+' No MAGI‑2 request was submitted.');
- }
-}else{
- const {error}=await bucket.upload(path,file,{contentType:file.type,upsert:false});
- if(error)throw error;
-}const url=bucket.getPublicUrl(path).data.publicUrl;uploaded.set(file,{user:session.user.id,url});return url};status.textContent='Uploading references…';const imageFiles=attachments.map(x=>x.file),source=video.files[0],resolution=document.getElementById('remixResolution').value;const draft=custom&&prompt.value!==lastDraft?custom:['VIDEO REFERENCE: @(video_1)',...imageFiles.map((_,i)=>'ATTACHMENT '+(i+1)+': @(image_'+(i+1)+')'),'Replace only '+subject+(imageFiles.length===1?' with the character in @(image_1).':' using the attached references in order. Match each reference to its corresponding look in the video.'),'Preserve the original performance, timing, background, camera, edits and audio. Keep identity consistent. Avoid blended faces, duplicates and distortions.'].join('\n\n');const [video_url,image_urls]=pilotAction
- ? [await upload(source),await Promise.all(imageFiles.map(upload))]
+this.disabled=true;pilotBusy=!!pilotAction;try{const subject=target.value.trim(),custom=prompt.value.trim();if(!subject&&(!custom||prompt.value===lastDraft)){status.textContent='Describe who to replace under the reference video.';target.focus();return;}const displayed=Number(document.getElementById('remixEstimate').textContent.match(/\d+/)?.[0]);const sb=await Fuse.client(),session=await Fuse.session();const upload=async file=>{if(uploaded.get(file)?.user===session.user.id)return uploaded.get(file).url;const path=session.user.id+'/create-assets/'+crypto.randomUUID();const bucket=sb.storage.from('avatars');const {error}=await bucket.upload(path,file,{contentType:file.type,upsert:false});
+if(error)throw error;
+const url=bucket.getPublicUrl(path).data.publicUrl;uploaded.set(file,{user:session.user.id,url});return url};status.textContent='Uploading references…';const imageFiles=attachments.map(x=>x.file),source=video.files[0],resolution=document.getElementById('remixResolution').value;const draft=custom&&prompt.value!==lastDraft?custom:['VIDEO REFERENCE: @(video_1)',...imageFiles.map((_,i)=>'ATTACHMENT '+(i+1)+': @(image_'+(i+1)+')'),'Replace only '+subject+(imageFiles.length===1?' with the character in @(image_1).':' using the attached references in order. Match each reference to its corresponding look in the video.'),'Preserve the original performance, timing, background, camera, edits and audio. Keep identity consistent. Avoid blended faces, duplicates and distortions.'].join('\n\n');const [video_url,image_urls]=pilotAction
+ ? await uploadPilotReferences([source,...imageFiles],session.user.id)
  : await Promise.all([upload(source),Promise.all(imageFiles.map(upload))]);if(pilotAction){const pilotPrompt=(custom&&prompt.value!==lastDraft?custom:'Replace only '+subject+' with the person shown in the reference images. Use the references as different views of the same identity. Preserve the source movement, timing, camera, background, and all other people.').replaceAll(/@\(video_(\d+)\)/g,'@Video $1').replaceAll(/@\(image_(\d+)\)/g,'@Image $1');await runPilot({video_url,image_urls,prompt:pilotPrompt,subject},acceptedSeconds);return;}status.textContent='Checking credit price…';const body={model:'higgsfield/genjutsu-light/motion-transfer/v1.0',inputs:{video_url,image_urls,prompt:draft,resolution}};const quote=await Fuse.api('remix-generate',{...body,quote:true});if(quote.credits!==displayed){document.getElementById('remixEstimate').textContent='✦ '+quote.credits;status.textContent='Price updated. Tap Generate to start your remix.';return;}if(!window.startFuseRemixChat)throw Error('Chat is still loading. Try again in a moment.');await window.startFuseRemixChat(body,quote.credits,[{name:'Reference video',kind:'video',url:video_url},...image_urls.map((url,i)=>({name:'Attachment '+(i+1),kind:'image',url}))]);status.textContent='';}catch(e){status.textContent=e.message||'Could not generate the remix.'}finally{this.disabled=false;pilotBusy=false}};
 document.getElementById('remixGenerate').onclick=function(){return generateRemix.call(this);};
 document.getElementById('remixPilotMagi').onclick=function(){return generateRemix.call(this,'magi');};
