@@ -497,8 +497,8 @@ function sendPilotReference(url,file,progress){
  });
 }
 async function relayPilotReference(file,progress){
- const size=1024*1024,parts=Math.ceil(file.size/size),transfer=crypto.randomUUID();
- if(parts<1||parts>20)throw Error('Use a smaller reference for the mobile upload fallback');
+ const size=256*1024,parts=Math.ceil(file.size/size),transfer=crypto.randomUUID();
+ if(parts<1||parts>80)throw Error('Use a reference of 20 MB or less for the mobile uploader');
  const contentType=file.type;
  let next=0,uploadedBytes=0;
  const worker=async()=>{while(next<parts){
@@ -511,14 +511,21 @@ async function relayPilotReference(file,progress){
    reader.readAsDataURL(blob);
   });
   const part={action:'upload-part',transfer,contentType,parts,index,chunk};
-  try{await magiRequest(part);}catch{await magiRequest(part);}
+  for(let attempt=0;;attempt++){
+   try{await magiRequest(part);break;}
+   catch(error){
+    if(attempt>=2)throw Error('Upload piece '+(index+1)+' of '+parts+': '+error.message);
+    await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+   }
+  }
   uploadedBytes+=blob.size;
   progress(uploadedBytes);
  }};
  const results=await Promise.allSettled(Array.from({length:Math.min(2,parts)},worker));
  const failed=results.find(result=>result.status==='rejected');
  if(failed)throw failed.reason;
- return magiRequest({action:'upload-assemble',transfer,contentType,parts});
+ try{return await magiRequest({action:'upload-assemble',transfer,contentType,parts});}
+ catch(error){throw Error('Could not assemble the uploaded pieces: '+error.message);}
 }
 async function uploadPilotReferences(files,user){
  const progress=files.map(()=>0),done=files.map(()=>0);
@@ -529,7 +536,12 @@ async function uploadPilotReferences(files,user){
   const prepared=await preparePilotReference(file);
   const label=index===0?'Video':file.type.startsWith('video/')?'Motion layer '+index:'Character sheet '+index;
   let ticket;
+  const relay=()=>relayPilotReference(prepared,loaded=>{
+   if(active)status.textContent='Uploading '+label.toLowerCase()+' through Fuse · '+Math.round(loaded/prepared.size*100)+'%';
+  });
   try{
+   if(window.matchMedia('(pointer: coarse)').matches&&prepared.size<=20*1024*1024)ticket=await relay();
+   else{
    ticket=await magiRequest({action:'upload',contentType:prepared.type});
    try{
      await sendPilotReference(ticket.uploadUrl,prepared,loaded=>{
@@ -538,9 +550,8 @@ async function uploadPilotReferences(files,user){
      });
    }catch(error){
     if(!error.retryable)throw error;
-    ticket=await relayPilotReference(prepared,loaded=>{
-     if(active)status.textContent='Uploading '+label.toLowerCase()+' through Fuse · '+Math.round(loaded/prepared.size*100)+'%';
-    });
+    ticket=await relay();
+   }
    }
   }catch(error){throw Error(label+' upload stopped: '+error.message+'. No MAGI‑2 generation was submitted.');}
   done[index]=1;
