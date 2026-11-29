@@ -7,11 +7,11 @@
 .wrap{width:min(100% - 36px,1000px);margin-inline:auto}header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:20px;flex-wrap:wrap}header{border-bottom:1px solid var(--line)}footer{border-top:1px solid var(--line)}
 a{color:inherit}a:focus-visible{outline:2px solid #eeffe0;outline-offset:5px}.brand{font-weight:850;text-decoration:none}.back,footer{color:var(--muted)}
 h1,h2,h3,p{margin:0}h1,h2{line-height:1.08;letter-spacing:-.045em}h1{font-size:clamp(42px,7vw,74px);max-width:13ch}h2{font-size:clamp(28px,5vw,46px)}h3{line-height:1.25}p{color:var(--muted)}.chrome{background:var(--chrome);background-clip:text;color:transparent}
-.hero{display:grid;grid-template-columns:1.35fr 1fr;align-items:center;gap:clamp(24px,5vw,64px);padding-block:clamp(34px,8vw,86px)}.hero p{font-size:1.05rem;margin:18px 0 22px}.hero img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:24px;border:1px solid #79934c;display:block}
+.hero{display:grid;grid-template-columns:1.35fr 1fr;align-items:center;gap:clamp(24px,5vw,64px);padding-block:clamp(34px,8vw,86px)}.hero p{font-size:1.05rem;margin:18px 0 22px}.hero img{width:min(100%,320px);height:auto;aspect-ratio:3/4;object-fit:contain;justify-self:center;border-radius:24px;border:1px solid #79934c;display:block}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 16px;border-radius:10px;background:var(--chrome);color:#071616;font-weight:800;text-decoration:none}
 section.block{padding-block:clamp(24px,5vw,48px);border-top:1px solid var(--line)}section.block>p{margin-top:14px;max-width:68ch}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}.card,.support-box{border:1px solid var(--line);padding:20px;border-radius:16px;background:#0a2223}.card p{margin:8px 0 12px}.card img{width:100%;display:block;aspect-ratio:4/3;object-fit:cover;object-position:center 32%;border-radius:9px;margin-bottom:14px}.card a{font-weight:700}
 .support-box{border-color:#9ab65e;margin-bottom:26px;padding:clamp(20px,5vw,44px)}.support-box p{margin:12px 0 18px;max-width:65ch}.fine{font-size:.9rem}.investor{padding-bottom:30px}.investor p{margin:8px 0}
-@media(max-width:670px){.hero,.cards{grid-template-columns:1fr}.hero img{max-width:360px}.card img{aspect-ratio:16/9}}
+@media(max-width:670px){.hero,.cards{grid-template-columns:1fr}.hero{gap:18px;padding-bottom:24px}.card img{aspect-ratio:16/9}}
 </style></head><body>
 <header class="wrap"><a class="brand" href="/">Fuse Atelier</a><a class="back" href="/directorria">Back to Director Ria</a></header>
 <main class="wrap">
