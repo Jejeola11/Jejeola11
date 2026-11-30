@@ -57,7 +57,7 @@
  generateButton.after(lowNotice);
  function showLowCredits(balance){lowNotice.hidden=false;lowNotice.title=Number.isFinite(balance)?balance+' credits available · 6 needed':'';status.textContent='You need 6 credits to generate an influencer.';}
 
- function requestFor(mode) {
+ function requestFor(mode,lookReferences) {
   const scratch=window.FuseInfluencerScratch;
   const values=scratch.getSettings();
   const traits=window.FuseInfluencerCatalog
@@ -66,12 +66,15 @@
    .map(([label,value])=>label+': '+value);
   const instructions=mode==='me'
    ? 'The first reference is the uploaded face: preserve its recognizable adult identity. The remaining labeled contact sheets contain selected visual traits. Apply the labeled traits to that face without copying the different people shown on the trait cards.'
-   : 'Create a new fictional adult identity. If a style photo was uploaded it is the first reference. The labeled contact sheets contain the selected visual traits: use their appearance as guidance without copying any individual identity from the cards.';
+   : 'Create a new fictional adult identity. The labeled contact sheets contain the selected visual traits: use their appearance as guidance without copying any individual identity from the cards.';
+  const referenceDirections=lookReferences.map(({trait},index)=>
+   'Reference image '+(index+1)+' guides '+trait+' only. Match that visible detail closely. Ignore the reference person’s facial identity and unrelated styling.');
+  if(referenceDirections.length)referenceDirections.push('For each referenced trait, the uploaded reference takes priority over conflicting preset cards or text. Use the remaining labeled contact sheets for the other traits.');
   const details=mode==='scratch'&&values.promptEnabled ? values.prompt.trim() : '';
   return {
    model:'gpt-image-2.5-sunburst',product:'influencer-sheet',
    aspect:'3:4',resolution:'2k',quality:'high',count:1,output_format:'jpeg',background:'opaque',
-   prompt:['Generate exactly ONE photorealistic 3:4 portrait character reference sheet on a completely pure white (#FFFFFF) seamless background. Two views of the SAME adult person, side by side with generous white space: LEFT a large straight-on close-up with the entire face and head visible, RIGHT a smaller complete full-body figure facing front, head to shoes fully visible. Match facial identity, skin, hairstyle, clothing and accessories precisely across both views. Real natural skin pores, realistic anatomy and studio lighting. No extra people, no panels, borders, typography, logos or watermarks. Use the attached labeled setting image sheets as visual references for the traits; the text below identifies each chosen card.',instructions,...traits,details].filter(Boolean).join('\n')
+   prompt:['Generate exactly ONE photorealistic 3:4 portrait character reference sheet on a completely pure white (#FFFFFF) seamless background. Two views of the SAME adult person, side by side with generous white space: LEFT a large straight-on close-up with the entire face and head visible, RIGHT a smaller complete full-body figure facing front, head to shoes fully visible. Match facial identity, skin, hairstyle, clothing and accessories precisely across both views. Real natural skin pores, realistic anatomy and studio lighting. No extra people, no panels, borders, typography, logos or watermarks. Use the attached labeled setting image sheets as visual references for the traits; the text below identifies each chosen card.',instructions,...traits,details,...referenceDirections].filter(Boolean).join('\n')
   };
  }
 
@@ -126,22 +129,26 @@
    const balance=Number(await Fuse.balance());
    if(Number.isFinite(balance)&&balance<6){showLowCredits(balance);return;}
    const mode=root.dataset.mode||'me';
-   const reference=mode==='me'?faceFile:window.FuseInfluencerScratch.getStyleFile();
-   if(mode==='me'&&!reference)throw Error('Add your face first, or select Build From Scratch.');
-   const request=requestFor(mode);
+   const looks=mode==='scratch'?window.FuseInfluencerScratch.getLookReferences():{};
+   const lookReferences=[
+    {file:looks.style,trait:'outfit and clothing'},
+    {file:looks.makeup,trait:'makeup colors and application'},
+    {file:looks.hairstyle,trait:'hairstyle, or scarf drape and styling if shown'}
+   ].filter(entry=>entry.file);
+   if(mode==='me'&&!faceFile)throw Error('Add your face first, or select Build From Scratch.');
+   const references=mode==='me'?[faceFile]:lookReferences.map(entry=>entry.file);
+   const request=requestFor(mode,lookReferences);
    const values=window.FuseInfluencerScratch.getSettings();
    const selections=window.FuseInfluencerCatalog.map(({id,label})=>({label,value:[values[id]].flat().filter(Boolean).join(', ')})).filter(item=>item.value);
    const customPrompt=mode==='scratch'&&values.promptEnabled?values.prompt.trim():'';
    const selectedCards=selectedArtwork();
    status.textContent='Checking credit cost…';
-   const sheets=await artworkSheets(selectedCards),referenceCount=sheets.length+(reference?1:0);
+   const sheets=await artworkSheets(selectedCards),referenceCount=sheets.length+references.length;
    if(referenceCount>14)throw Error('Too many setting images were selected. Choose fewer features.');
    const quote=await Fuse.api('generate',{...request,quote:true,reference_image_count:referenceCount});
    if(quote.credits!==6)throw Error('The influencer credit price changed. Please refresh before generating.');
    status.textContent='Uploading your selected image references…';
-   const urls=[];
-   if(reference)urls.push(await uploadReference(reference,session));
-   for(const sheet of sheets)urls.push(await uploadReference(sheet,session));
+   const urls=await Promise.all([...references,...sheets].map(file=>uploadReference(file,session)));
    status.textContent='Starting your influencer…';
    window.dispatchEvent(new CustomEvent('fuse-influencer-generate',{detail:{request,credits:6,referenceUrls:urls,mode,selections,customPrompt}}));
   }catch(error){if(error.code==='NO_CREDITS'||error.status===402)showLowCredits(0);else status.textContent=error.message||'Could not generate the influencer.';}
