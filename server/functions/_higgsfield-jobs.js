@@ -13,6 +13,7 @@ async function run(event,provided,authenticatedUser){
  try{
   const m=hf.find(body.model);if(!m)return json(400,{error:'Choose a supported Higgsfield Seedance model.'});
   if(!hf.key())return json(503,{error:'Seedance connection is not configured.'});
+  const remix=m.model_id.startsWith('higgsfield/genjutsu');
   const priced=await hf.quote(m,body.inputs,{validate:body.quote!==true,userId:user.id});
   if(body.quote===true)return json(200,{credits:priced.credits,model:m.model_id,provider:'higgsfield'});
   if(body.accepted_credits!==priced.credits)return json(409,{error:'Review the updated credit quote before generating.',credits:priced.credits});
@@ -36,13 +37,14 @@ async function run(event,provided,authenticatedUser){
    return json(200,{request_id,charged:priced.credits,credits:spend.data,provider:'higgsfield'});
   }catch(e){
    if(e.uncertain){await db.from('jobs').update({meta:{...job.meta,submitting:false,submission_unknown:true},error_message:'Provider submission needs reconciliation. Do not resubmit.'}).eq('request_id',request_id);return json(200,{request_id,charged:priced.credits,warning:'Submission is being checked. Do not submit again.'});}
-   const returned=await refund(db,job,e.message);return json(502,{error:e.message,refunded:returned?priced.credits:0});
+   const message=remix?e.message.replaceAll('Seedance','Genjutsu'):e.message;
+   const returned=await refund(db,job,message);return json(502,{error:message,refunded:returned?priced.credits:0});
   }
  }catch(e){return json(400,{error:String(e.message||'Could not prepare Seedance.').slice(0,400)});}
 }
 async function status(db,user,job){
  if(job.status==='generating')return json(200,{status:'processing'});
- if(!job.meta?.higgsfield_request_id)return json(200,{status:'processing',message:job.meta?.submission_unknown?'Submission is being checked. Do not resubmit.':'Submitting to Seedance…'});
+ if(!job.meta?.higgsfield_request_id)return json(200,{status:'processing',message:job.meta?.submission_unknown?'Submission is being checked. Do not resubmit.':'Submitting to Higgsfield…'});
  let result;try{result=await hf.poll(job.meta.higgsfield_request_id);}catch{return json(200,{status:'processing'});}
  if(result.status==='failed'){const returned=await refund(db,job,result.error);return json(200,{status:'failed',error:result.error+(returned?' Your Fuse credits have been returned.':' Please contact support about your credit return.')});}
  if(result.status!=='completed')return json(200,{status:'processing'});
