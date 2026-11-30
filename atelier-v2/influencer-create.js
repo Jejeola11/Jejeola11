@@ -68,6 +68,9 @@
   const referenceDirections=lookReferences.map(({trait},index)=>
    'Reference image '+(index+1)+' guides '+trait+' only. Match that visible detail closely. Ignore the reference person’s facial identity and unrelated styling.');
   if(referenceDirections.length)referenceDirections.push('For each referenced trait, the uploaded reference takes priority over conflicting preset cards or text. Use the remaining labeled contact sheets for the other traits.');
+  if(lookReferences.some(({file,trait})=>file&&trait.startsWith('hairstyle'))&&values.hairColor){
+   referenceDirections.push('Match the uploaded hairstyle or scarf shape and apply the selected Hair/Scarf color: '+values.hairColor+'. The selected color overrides the color in the reference photo.');
+  }
   const details=mode==='scratch'&&values.promptEnabled ? values.prompt.trim() : '';
   return {
    model:'gpt-image-2.5-sunburst',product:'influencer-sheet',
@@ -124,7 +127,7 @@
    const lookReferences=[
     {file:looks.style,trait:'outfit and clothing'},
     {file:looks.makeup,trait:'makeup colors and application'},
-    {file:looks.hairstyle,trait:'hairstyle and hair color, or scarf drape, styling and color if shown'}
+    {file:looks.hairstyle,trait:'hairstyle shape, parting and texture, or scarf wrap and drape if shown'}
    ].filter(entry=>entry.file);
    if(mode==='me'&&!faceFile)throw Error('Add your face first, or select Build From Scratch.');
    const references=mode==='me'?[faceFile]:lookReferences.map(entry=>entry.file);

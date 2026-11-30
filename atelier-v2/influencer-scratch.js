@@ -8,7 +8,7 @@
  const referenceLabels={style:'outfit',makeup:'makeup',hairstyle:'hair or scarf'};
  const referenceFiles={};
  function usesReference(groupId){
-  return Boolean(referenceFiles[groupId] || (groupId==='hairColor' && referenceFiles.hairstyle));
+  return Boolean(referenceFiles[groupId]);
  }
  function syncReferencePresets(){
   for(const group of catalog){
