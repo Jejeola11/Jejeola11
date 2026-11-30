@@ -751,8 +751,8 @@ function wsResolution(route, resolution) {
 // Returns null when this model has no WaveSpeed route or the key isn't set.
 // The dedicated Fuse Atelier creator can request WaveSpeed-only mode at the
 // API layer; older callers still retain their normal fallback behavior.
-async function submitImageWS(model, { prompt, aspect, images, resolution, quality }) {
-  if(require('./_openai-direct').imageModel(model))return require('./_openai-direct').submitImage(model,{prompt,aspect,images,resolution,quality});
+async function submitImageWS(model, { prompt, aspect, images, resolution, quality, size }) {
+  if(require('./_openai-direct').imageModel(model))return require('./_openai-direct').submitImage(model,{prompt,aspect,images,resolution,quality,size});
   const route = IMAGE_ROUTES[model];
   if (!route || !hasWaveSpeed()) return null;
   const hasRefs = Array.isArray(images) && images.length > 0;

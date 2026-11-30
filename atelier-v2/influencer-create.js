@@ -70,8 +70,8 @@
   const details=mode==='scratch'&&values.promptEnabled ? values.prompt.trim() : '';
   return {
    model:'gpt-image-2.5-sunburst',product:'influencer-sheet',
-   aspect:'16:9',resolution:'2k',quality:'high',count:1,output_format:'jpeg',background:'opaque',
-   prompt:['Generate exactly ONE photorealistic 16:9 horizontal character reference sheet on a completely pure white (#FFFFFF) seamless background. Two views of the SAME adult person, side by side with generous white space: LEFT a large close-up face and upper torso facing front, RIGHT a smaller complete full-body figure facing front, head to shoes fully visible. Match facial identity, skin, hairstyle, clothing and accessories precisely across both views. Real natural skin pores, realistic anatomy and studio lighting. No extra people, no panels, borders, typography, logos or watermarks. Use the attached labeled setting image sheets as visual references for the traits; the text below identifies each chosen card.',instructions,...traits,details].filter(Boolean).join('\n')
+   aspect:'3:4',resolution:'2k',quality:'high',count:1,output_format:'jpeg',background:'opaque',
+   prompt:['Generate exactly ONE photorealistic 3:4 portrait character reference sheet on a completely pure white (#FFFFFF) seamless background. Two views of the SAME adult person, side by side with generous white space: LEFT a large straight-on close-up with the entire face and head visible, RIGHT a smaller complete full-body figure facing front, head to shoes fully visible. Match facial identity, skin, hairstyle, clothing and accessories precisely across both views. Real natural skin pores, realistic anatomy and studio lighting. No extra people, no panels, borders, typography, logos or watermarks. Use the attached labeled setting image sheets as visual references for the traits; the text below identifies each chosen card.',instructions,...traits,details].filter(Boolean).join('\n')
   };
  }
 

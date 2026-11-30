@@ -114,8 +114,12 @@ exports.handler = async (event) => {
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch (e) { return json(400, { error: 'Bad request' }); }
 
-  const prompt = (body.prompt || '').trim();
-  const aspect = body.aspect || '9:16';
+  const influencerSheet = body.product === 'influencer-sheet';
+  const inputPrompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+  const prompt = influencerSheet && inputPrompt
+    ? inputPrompt + '\n\nRequired output: one portrait 3:4 character sheet with exactly two side-by-side views of the same person. Left: a straight-on close-up with the entire face and head visible. Right: a straight-on full-body view, with the top of the head and both shoes fully inside the frame. Keep the outfit and identity consistent. These layout requirements take precedence over any other framing instructions.'
+    : inputPrompt;
+  const aspect = influencerSheet ? '3:4' : body.aspect || '9:16';
   // Collect 0..N reference images (multi-image editing/blending via Nano Banana).
   const refs = (Array.isArray(body.reference_image_urls) ? body.reference_image_urls
     : (body.reference_image_url ? [body.reference_image_url] : [])).filter(Boolean);
@@ -133,8 +137,7 @@ exports.handler = async (event) => {
   // models that genuinely have no editing variant at all (e.g. flux-schnell).
   const selectedModel = body.model || 'flux-schnell-image';
   const directGPT = !!require('./_openai-direct').imageModel(selectedModel);
-   const influencerSheet = body.product === 'influencer-sheet';
-   if(influencerSheet && (selectedModel!=='gpt-image-2.5-sunburst'||aspect!=='16:9'||body.resolution!=='2k'||body.quality!=='high'||body.count!==1||referenceCount>14))return json(400,{error:'Invalid influencer sheet settings.'});
+   if(influencerSheet && (selectedModel!=='gpt-image-2.5-sunburst'||body.resolution!=='2k'||body.quality!=='high'||body.count!==1||referenceCount>14))return json(400,{error:'Invalid influencer sheet settings.'});
   const forceWaveSpeed = body.provider === 'wavespeed';
   const requestedResolution = ['1k','2k','4k'].includes(String(body.resolution || '').toLowerCase())
     ? String(body.resolution).toLowerCase() : null;
@@ -228,6 +231,7 @@ exports.handler = async (event) => {
         try {
           const r = await submitImageWS(model, {
             prompt, aspect, images: hostedRefs,
+            size: influencerSheet ? '1776x2368' : undefined,
             resolution: (forceWaveSpeed || directGPT) ? resolution : undefined,
             quality: (forceWaveSpeed || directGPT) ? requestedQuality : undefined,
           });
