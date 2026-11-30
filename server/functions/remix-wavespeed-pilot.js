@@ -111,15 +111,19 @@ async function startMotionLayer(db,row,layer,inputs){
 }
 exports.handler=async event=>{
  const user=await getUser(event);
- if(!user||user.email?.toLowerCase()!==email)return json(403,{error:'Pilot access is restricted.'});
+ if(!user)return json(401,{error:'Please sign in to create.'});
  const db=admin();
- const profile=await db.from('profiles').select('is_admin').eq('id',user.id).maybeSingle();
- if(profile.error||profile.data?.is_admin!==true)return json(403,{error:'Pilot access is restricted.'});
  if(event.httpMethod==='GET')return json(200,{enabled:!!waveKey});
  if(event.httpMethod!=='POST')return json(405,{error:'Method not allowed.'});
  let body;
  try{body=JSON.parse(event.body);if(!body||event.body.length>(body.action==='upload-part'?355000:32000))throw Error();}catch{return json(400,{error:'Invalid pilot request.'});}
  const {action,requestId}=body;
+ const publicAction=action==='max'||action==='max-quote'||action==='status';
+ if(!publicAction){
+  const profile=await db.from('profiles').select('is_admin').eq('id',user.id).maybeSingle();
+  if(user.email?.toLowerCase()!==email||profile.error||profile.data?.is_admin!==true)return json(403,{error:'Pilot access is restricted.'});
+ }
+ if((action==='max'||action==='max-quote')&&(body.motionMode!=='original'||body.motionPreview||body.motionToken))return json(400,{error:'Use the original reference video for Remix Max.'});
  if(['motion-quote','motion-start','motion-status'].includes(action)){
   if(!waveKey)return json(503,{error:'WaveSpeed is not configured.'});
   if(action==='motion-quote'||action==='motion-start'){
@@ -224,7 +228,8 @@ exports.handler=async event=>{
   if(job.data.status==='completed'&&job.data.output_url)return json(200,{status:'completed',output:job.data.output_url});
   if(job.data.meta?.provider!=='wavespeed-magi-scene-pilot')return json(404,{error:'MAGI-2 pilot job not found.'});
   const prediction=job.data.meta?.prediction;
-  if(!prediction)return json(200,{status:'unknown'});
+  if(job.data.status==='failed')return json(200,{status:'failed'});
+  if(!prediction)return json(200,{status:job.data.meta?.submission_unknown?'unknown':'processing'});
   try{
    const response=await fetch(waveBase+'predictions/'+encodeURIComponent(prediction)+'/result',{headers:waveHeaders,signal:AbortSignal.timeout(15000)});
    const data=(await response.json()).data;
@@ -240,11 +245,15 @@ exports.handler=async event=>{
     const saved=await db.from('jobs').update({status:'completed',output_url:result.url}).eq('request_id',id);
     if(saved.error)return json(200,{status:'processing'});
    }
-   if(result.status==='failed')await db.from('jobs').update({status:'failed'}).eq('request_id',id);
+   if(['failed','canceled','cancelled','timeout','deleted'].includes(result.status)){
+    const refund=await db.rpc('higgsfield_fail_job',{p_request_id:id,p_message:'WaveSpeed generation failed.'});
+    if(refund.error)throw refund.error;
+    return json(200,{status:'failed',refunded:refund.data===true&&job.data.meta?.charged===true});
+   }
    return json(200,{status:result.status,output:result.url||null});
   }catch{return json(502,{error:'Could not check WaveSpeed status.'});}
  }
- if(action!=='magi'||body.confirm!==true)return json(400,{error:'Confirm the MAGI-2 request.'});
+ if(!['magi','max','max-quote'].includes(action)||(action!=='max-quote'&&body.confirm!==true))return json(400,{error:'Confirm the MAGI-2 request.'});
  if(!waveKey)return json(503,{error:'WaveSpeed is not configured.'});
  const {video_url,image_urls,prompt,subject,acceptedSeconds}=body;
  if(typeof subject!=='string'||!subject.trim()||subject.length>500||!Array.isArray(image_urls)||!image_urls.length||image_urls.length>10)return json(400,{error:'Describe the person to replace and add character references.'});
@@ -263,29 +272,43 @@ exports.handler=async event=>{
   sourceFrame={width,height};
   if(source.duration<4||source.duration>30)throw Error('Use a video between 4 and 30 seconds.');
   const duration=Math.round(source.duration);
-  if(duration!==acceptedSeconds)return json(409,{error:'The uploaded clip needs '+duration+' output seconds. No request was submitted.'});
+  if(action==='magi'&&duration!==acceptedSeconds)return json(409,{error:'The uploaded clip needs '+duration+' output seconds. No request was submitted.'});
   const ratios=['21:9','16:9','4:3','1:1','3:4','9:16'];
   const distance=value=>{const [w,h]=value.split(':').map(Number);return Math.abs(Math.log(w/h/(source.width/source.height)));};
   const aspect_ratio=ratios.reduce((best,value)=>distance(value)<distance(best)?value:best);
   if(typeof prompt!=='string'||!prompt.trim()||prompt.length>15000)throw Error('Enter a prompt of up to 15,000 characters.');
   quoted={provider_usd:duration*.08,inputs:{prompt,duration,aspect_ratio,images:image_urls,videos:[motionUrl],generate_audio:false}};
  }catch(error){return json(400,{error:error.message||'Invalid reference media.'});}
+ // Apply the same NGN conversion and credit denomination used by Scene Remix.
+ const credits=Math.ceil(quoted.inputs.duration*224/85);
+ if(action==='max-quote')return json(200,{credits});
+ if(action==='max'&&body.accepted_credits!==credits)return json(409,{error:'Review the updated credit quote before generating.',credits});
  const meta={provider:'wavespeed-magi-scene-pilot',provider_usd_quote:quoted.provider_usd,source_frame:sourceFrame};
  const row=await db.from('jobs').insert({request_id:id,user_id:user.id,kind:'video',model:magiModel,prompt,aspect:quoted.inputs.aspect_ratio,credits:0,status:'processing',meta});
  if(row.error)return row.error.code==='23505'?json(200,{requestId}):json(500,{error:'Could not save this job. No request was submitted.'});
+ if(action==='max'){
+  const spend=await db.rpc('higgsfield_reserve_job',{p_request_id:id,p_user_id:user.id,p_credits:credits});
+  if(spend.error)return json(503,{error:'Could not confirm credit reservation. No render was submitted. Contact support with job ID '+requestId+'.'});
+  if(spend.data===null){
+   await db.from('jobs').update({status:'failed',error_message:'Not enough credits.'}).eq('request_id',id);
+   return json(402,{error:'Not enough Fuse credits. Please top up.'});
+  }
+ }
  try{
   const response=await fetch(waveBase+magiModel,{method:'POST',headers:waveHeaders,body:JSON.stringify(quoted.inputs),signal:AbortSignal.timeout(25000)});
   const result=await response.json().catch(()=>null);
   if(!response.ok&&response.status<500){
-   await db.from('jobs').update({status:'failed',error_message:'WaveSpeed HTTP '+response.status}).eq('request_id',id);
+   const refund=await db.rpc('higgsfield_fail_job',{p_request_id:id,p_message:'WaveSpeed HTTP '+response.status});
+   if(refund.error)return json(502,{error:'WaveSpeed declined the render. Contact support about the credit return. Job ID: '+requestId});
    return json(502,{error:'WaveSpeed declined the MAGI-2 request (HTTP '+response.status+'). No fallback was submitted.'});
   }
   const prediction=result?.data?.id;
   if(response.ok&&typeof prediction==='string'&&/^[a-zA-Z0-9_-]{6,100}$/.test(prediction)){
-   const update=await db.from('jobs').update({meta:{...meta,prediction}}).eq('request_id',id);
+   const update=await db.rpc('scene_remix_save_prediction',{p_request_id:id,p_prediction:prediction});
    if(!update.error)return json(200,{requestId,providerUsd:quoted.provider_usd});
    console.error('[WaveSpeed MAGI-2 persistence]',id,prediction);
   }
  }catch{}
- return json(502,{error:'Submission status is uncertain. Check WaveSpeed history before trying again.'});
+ await db.rpc('scene_remix_save_prediction',{p_request_id:id,p_prediction:null});
+ return json(200,{requestId});
 };
