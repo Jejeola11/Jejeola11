@@ -194,7 +194,9 @@
     async api(path,body){
       const client=await this.client();
       const session=await this.session();
-      const response=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{authorization:'Bearer '+session.access_token,apikey:client.supabaseKey,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(55000)});
+      const remix=path==='remix-generate'||path==='remix-prompt';
+      const response=await fetch('/api/'+path,{method:body?'POST':'GET',...(remix?{credentials:'omit'}:{}),headers:{authorization:'Bearer '+session.access_token,...(remix?{}:{apikey:client.supabaseKey}),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(55000)});
+      if(remix&&response.status===431)throw Error('Scene Remix could not send the request because its headers were too large (HTTP 431).');
       let data;try{data=await response.json()}catch{throw Error('The server did not respond correctly. Please try again.')}
       if(!response.ok)throw Error(data.error||'Request failed.');
       return data;
