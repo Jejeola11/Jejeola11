@@ -224,12 +224,7 @@ async function downloadResult(t,button){if(!window.FuseDownload)return note('Ple
 let pendingPreparation=null;
 async function uploadCreateAsset(asset,sb,session){
  if(asset.url)return;
- const name=asset.file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100)||'upload.bin';
- const path=session.user.id+'/create-assets/'+asset.id+'-'+name;
- const bucket=sb.storage.from('avatars');
- const {error}=await bucket.upload(path,asset.file,{contentType:asset.file.type||'application/octet-stream',upsert:false});
- if(error)throw error;
- asset.url=bucket.getPublicUrl(path).data.publicUrl;
+ asset.url=await window.uploadFuseCreateReference(asset.file,session);
 }
 
 async function generate(){

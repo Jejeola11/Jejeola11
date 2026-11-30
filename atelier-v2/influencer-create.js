@@ -79,13 +79,7 @@
  }
 
  async function uploadReference(reference,session) {
-  const client=await Fuse.client();
-  const extension={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[reference.type];
-  const path=session.user.id+'/create-assets/'+crypto.randomUUID()+'.'+extension;
-  const bucket=client.storage.from('avatars');
-  const {error}=await bucket.upload(path,reference,{contentType:reference.type,upsert:false});
-  if(error)throw Error('Could not upload the reference photo. '+error.message);
-  return bucket.getPublicUrl(path).data.publicUrl;
+  return window.uploadFuseCreateReference(reference,session);
  }
 
  function selectedArtwork(){

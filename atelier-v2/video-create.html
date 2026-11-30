@@ -170,6 +170,7 @@
       .brand-title{font-size:22px}.preview-name{font-size:20px}.control-grid{gap:7px}.ctrl{padding:9px}.ctrl-value{font-size:13px}.model-select span{max-width:150px}
     }
   </style>
+<script src="/atelier-v2/create-upload.js?v=1"></script>
 </head>
 <body>
   <div class="shell">
@@ -495,10 +496,9 @@
     async function uploadRefs(session,requestFiles){
       const refs=[];
       for(let i=0;i<requestFiles.length;i++){
-        const f=requestFiles[i],ext=(f.name.split('.').pop()||'bin').toLowerCase(),p=`${session.user.id}/video-ref-${Date.now()}-${i}.${ext}`;
-        const {error}=await sb.storage.from('avatars').upload(p,f,{upsert:true,contentType:f.type||undefined});if(error)throw error;
+        const f=requestFiles[i];
         refs.push({
-          url:sb.storage.from('avatars').getPublicUrl(p).data.publicUrl,
+          url:await window.uploadFuseCreateReference(f,session),
           type:kindOf(f),
           duration:fileDurations.get(f)||0
         });

@@ -9,8 +9,10 @@ exports.handler=async event=>{
  if(!user)return json(401,{error:'Please sign in to create.'});
  if(body.action==='upload-ticket'){
   try{
-   const path=user.id+'/create-assets/'+randomUUID();
-   const bucket=admin().storage.from('avatars');
+   const pageAsset=body.purpose==='page';
+   const extension=typeof body.extension==='string'&&/^[a-z0-9]{1,8}$/.test(body.extension)?'.'+body.extension:'';
+   const path=user.id+(pageAsset?'/pages/':'/create-assets/')+randomUUID()+extension;
+   const bucket=admin().storage.from(pageAsset?'landing-assets':'avatars');
    const {data,error}=await bucket.createSignedUploadUrl(path);
    if(error||!data?.signedUrl)throw Error('Could not prepare reference upload.');
    return json(200,{uploadUrl:data.signedUrl,publicUrl:bucket.getPublicUrl(path).data.publicUrl});
