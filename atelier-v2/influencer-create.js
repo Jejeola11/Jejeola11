@@ -57,9 +57,7 @@
  generateButton.after(lowNotice);
  function showLowCredits(balance){lowNotice.hidden=false;lowNotice.title=Number.isFinite(balance)?balance+' credits available · 6 needed':'';status.textContent='You need 6 credits to generate an influencer.';}
 
- function requestFor(mode,lookReferences) {
-  const scratch=window.FuseInfluencerScratch;
-  const values=scratch.getSettings();
+ function requestFor(mode,lookReferences,values) {
   const traits=window.FuseInfluencerCatalog
    .map(({id,label})=>[label,[values[id]].flat().filter(Boolean).join(', ')])
    .filter(([,value])=>value)
@@ -82,8 +80,7 @@
   return window.uploadFuseCreateReference(reference,session);
  }
 
- function selectedArtwork(){
-  const values=window.FuseInfluencerScratch.getSettings();
+ function selectedArtwork(values){
   return window.FuseInfluencerCatalog.filter(group=>group.kind==='image').flatMap(group=>
    [values[group.id]].flat().filter(option=>option&&option!=='None').map(option=>({
     label:group.label+': '+option,
@@ -127,15 +124,15 @@
    const lookReferences=[
     {file:looks.style,trait:'outfit and clothing'},
     {file:looks.makeup,trait:'makeup colors and application'},
-    {file:looks.hairstyle,trait:'hairstyle, or scarf drape and styling if shown'}
+    {file:looks.hairstyle,trait:'hairstyle and hair color, or scarf drape, styling and color if shown'}
    ].filter(entry=>entry.file);
    if(mode==='me'&&!faceFile)throw Error('Add your face first, or select Build From Scratch.');
    const references=mode==='me'?[faceFile]:lookReferences.map(entry=>entry.file);
-   const request=requestFor(mode,lookReferences);
-   const values=window.FuseInfluencerScratch.getSettings();
+   const values=window.FuseInfluencerScratch.getSettings(mode==='scratch');
+   const request=requestFor(mode,lookReferences,values);
    const selections=window.FuseInfluencerCatalog.map(({id,label})=>({label,value:[values[id]].flat().filter(Boolean).join(', ')})).filter(item=>item.value);
    const customPrompt=mode==='scratch'&&values.promptEnabled?values.prompt.trim():'';
-   const selectedCards=selectedArtwork();
+   const selectedCards=selectedArtwork(values);
    status.textContent='Checking credit cost…';
    const sheets=await artworkSheets(selectedCards),referenceCount=sheets.length+references.length;
    if(referenceCount>14)throw Error('Too many setting images were selected. Choose fewer features.');

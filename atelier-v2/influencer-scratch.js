@@ -7,6 +7,20 @@
   : [group]);
  const referenceLabels={style:'outfit',makeup:'makeup',hairstyle:'hair or scarf'};
  const referenceFiles={};
+ function usesReference(groupId){
+  return Boolean(referenceFiles[groupId] || (groupId==='hairColor' && referenceFiles.hairstyle));
+ }
+ function syncReferencePresets(){
+  for(const group of catalog){
+   const locked=usesReference(group.id);
+   for(const input of controls[group.id]||[]){
+    input.disabled=locked;
+    input.checked=!locked && (group.multiple
+     ? (input.value==='None' ? values[group.id].length===0 : values[group.id].includes(input.value))
+     : values[group.id]===input.value);
+   }
+  }
+ }
  const colors={hairColor:['#090b0b','#36251c','#794a31','#b9662e','#b92c32','#d5b56e','#e6ddbd','#898989','#eee9dd','#dd9aba','#b3a1cc','#4282bd','#4d805e','#241b1a','#b88250','#b9693d','#8a3e32','#742938','#e8c577','#b9c4c9','#182b50','#15646a','#12634f','#f7f1e5','#b9798b'],eyeColor:['#181514','#68462e','#847345','#628052','#4e829d','#a6cbd5','#bd8e3c','#939b9d'],skinTone:['#f3e3d5','#eccbb6','#d9b398','#b29b6b','#bc8c63','#805033','#563620','#2f211c']};
  const symbols=['♀','♂','⚧','⚧','◌'];
  const key='fuse-influencer-scratch-v1';
@@ -25,8 +39,8 @@
    const preview=document.createElement('img');preview.hidden=true;preview.alt='Selected '+label+' reference';
    const remove=document.createElement('button');remove.type='button';remove.hidden=true;remove.className='scratch-reference-remove';remove.setAttribute('aria-label','Remove '+label+' reference');remove.title='Remove '+label+' reference';remove.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v6m4-6v6"/></svg>';
    const uploadWrap=document.createElement('div');uploadWrap.className='scratch-style-wrap';
-   function clear(){if(previewURL)URL.revokeObjectURL(previewURL);previewURL=null;delete referenceFiles[group.id];preview.removeAttribute('src');preview.hidden=true;remove.hidden=true;input.value='';}
-   input.addEventListener('change',()=>{const file=input.files?.[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20*1024*1024){input.value='';document.getElementById('influencerStatus').textContent='Choose a JPG, PNG or WebP reference under 20 MB.';return;}clear();referenceFiles[group.id]=file;previewURL=URL.createObjectURL(file);preview.src=previewURL;preview.hidden=false;remove.hidden=false;});
+   function clear(){if(previewURL)URL.revokeObjectURL(previewURL);previewURL=null;delete referenceFiles[group.id];syncReferencePresets();preview.removeAttribute('src');preview.hidden=true;remove.hidden=true;input.value='';}
+   input.addEventListener('change',()=>{const file=input.files?.[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20*1024*1024){input.value='';document.getElementById('influencerStatus').textContent='Choose a JPG, PNG or WebP reference under 20 MB.';return;}clear();referenceFiles[group.id]=file;syncReferencePresets();previewURL=URL.createObjectURL(file);preview.src=previewURL;preview.hidden=false;remove.hidden=false;});
    preview.addEventListener('error',clear);remove.addEventListener('click',clear);window.addEventListener('pagehide',clear);
    upload.append(input,preview);uploadWrap.append(upload,remove);rail.append(uploadWrap);
   }
@@ -61,13 +75,13 @@
  promptToggle.addEventListener('change',()=>{values.promptEnabled=promptToggle.checked;syncPrompt();persist();});
  promptInput.addEventListener('input',()=>{values.prompt=promptInput.value.slice(0,2000);persist();});
  promptLabel.append(promptToggle);promptBox.append(promptLabel,promptInput);root.append(promptBox);
- window.FuseInfluencerScratch={getStyleFile:()=>referenceFiles.style,getLookReferences:()=>({...referenceFiles}),getSettings:()=>Object.fromEntries(Object.entries(values).map(([k,v])=>[k,Array.isArray(v)?[...v]:v])),setSettings(settings){
+ window.FuseInfluencerScratch={getStyleFile:()=>referenceFiles.style,getLookReferences:()=>({...referenceFiles}),getSettings:(useReferences=false)=>Object.fromEntries(Object.entries(values).filter(([id])=>!useReferences||!usesReference(id)).map(([k,v])=>[k,Array.isArray(v)?[...v]:v])),setSettings(settings){
   for(const group of catalog){
    if(group.multiple&&Array.isArray(settings[group.id])){values[group.id]=[...new Set(settings[group.id].filter(v=>group.options.includes(v)&&v!=='None'))];controls[group.id].forEach(input=>input.checked=input.value==='None'?values[group.id].length===0:values[group.id].includes(input.value));}
    else if(!group.multiple&&group.options.includes(settings[group.id])){values[group.id]=settings[group.id];controls[group.id].forEach(input=>input.checked=input.value===values[group.id]);}
   }
   if(typeof settings.promptEnabled==='boolean')values.promptEnabled=settings.promptEnabled;
   if(typeof settings.prompt==='string')values.prompt=settings.prompt.slice(0,2000);
-  syncPrompt();persist();
+  syncReferencePresets();syncPrompt();persist();
  }};
 })();
