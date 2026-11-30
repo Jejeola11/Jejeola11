@@ -98,10 +98,24 @@ exports.handler = async (event) => {
     return isTextKind ? json(200, { status: 'completed', text: job.output_text }) : json(200, { status: 'completed', url: job.output_url });
   }
   if (job.status === 'failed') {
+    if(id.startsWith('scene-pilot:')&&job.meta?.provider==='wavespeed-magi-scene-pilot'){
+      return json(200,{status:'failed',error:job.meta?.refunded&&job.meta?.charged?'Generation failed. Your Fuse credits were returned.':'Generation failed.'});
+    }
     const msg = (isTextKind && job.output_text) || job.error_message || null;
     return json(200, msg ? { status: 'failed', error: msg } : { status: 'failed' });
   }
 
+  if(id.startsWith('scene-pilot:')&&job.meta?.provider==='wavespeed-magi-scene-pilot'){
+    const response=await require('./remix-wavespeed-pilot').handler({
+      ...event,httpMethod:'POST',body:JSON.stringify({action:'status',requestId:id.split(':').pop()})
+    });
+    if(response.statusCode!==200)return json(200,{status:'processing',message:'Reconnecting to your remix…'});
+    const result=JSON.parse(response.body);
+    if(result.status==='completed')return json(200,{status:'completed',url:result.output});
+    if(result.status==='failed')return json(200,{status:'failed',error:result.refunded?'Generation failed. Your Fuse credits were returned.':'Generation failed.'});
+    const message=result.status==='export_failed'?'Saving the finished remix…':result.status==='unknown'?'Submission needs checking. Contact support with job ID '+id.split(':').pop()+'.':['queued','pending','created'].includes(result.status)?'Queued…':'Rendering your remix…';
+    return json(200,{status:'processing',message});
+  }
   if(id.startsWith('hf:'))return require('./_higgsfield-jobs').status(db,user,job);
 
   // Resemble voice jobs never got a real external request_id at submit time

@@ -24,7 +24,7 @@ function models(){return Object.entries(modes).flatMap(([version,ops])=>ops.map(
 const REMIX='higgsfield/genjutsu-light/motion-transfer/v1.0';
 const REMIX_PRO='higgsfield/genjutsu/motion-transfer/v1.0';
 const remixRates={
- [REMIX]:{'480p':.10,'720p':.20,'1080p':.40},
+ [REMIX]:{'480p':.0739,'720p':.1471,'1080p':.2936},
  [REMIX_PRO]:{'480p':.154,'720p':.3446,'1080p':.8346},
 };
 const MAGI_PREFIX='sand/magi-2/';
@@ -80,7 +80,7 @@ async function quote(m,raw,{validate=true,userId}={}){
   const source=await inspect(video_url,userId,true);
   if(source.duration<4||source.duration>15.1)throw Error('Trim the reference to 4–15 seconds.');
   const usd=Math.ceil(Math.min(source.duration,15))*rates[resolution];
-  return {inputs:{prompt,video_url,image_urls,resolution},source,credits:safeCreditsFor(usd),provider_usd:usd,pricing_source:pro?'higgsfield-genjutsu':'higgsfield-genjutsu-light',pricing_version:'base-v1'};
+  return {inputs:{prompt,video_url,image_urls,resolution},source,credits:require('./_remix-pricing')(usd),provider_usd:usd,pricing_source:pro?'higgsfield-genjutsu':'higgsfield-genjutsu-light',pricing_version:'base-v1'};
  }
  const schema=m.api_schema.api_schemas[0].request_schema,Ajv=require('ajv');const input=JSON.parse(JSON.stringify(raw||{}));
  // Compatibility aliases from previous WaveSpeed selections.

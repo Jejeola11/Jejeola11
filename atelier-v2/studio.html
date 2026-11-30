@@ -436,14 +436,18 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="fuse-shell.js?v=remix-headers-1"></script>
   <script src="media-download.js?v=creation-save-4"></script>
-  <script src="create-composer.js?v=sheet-portrait-1" defer></script>
+  <script src="create-composer.js?v=remix-chat-2" defer></script>
   <script src="influencer-catalog.js?v=3" defer></script>
   <script src="influencer-scratch.js?v=10" defer></script>
   <script src="influencer-create.js?v=15" defer></script>
-<script>(()=>{const panel=document.getElementById('remixBuilder'),wrap=panel.parentElement,status=document.getElementById('remixStatus'),video=document.getElementById('remixVideo'),images=document.getElementById('remixImages');let valid=false,revision=0;const uploaded=new WeakMap();const anchor=document.createComment('Scene Remix home');panel.before(anchor);window.addEventListener('fuse-remix-chat-view',({detail})=>{if(detail){wrap.classList.remove('remix-open');document.body.classList.add('remix-chat-active');document.getElementById('generationChat').after(panel);panel.hidden=false;}else if(document.body.classList.contains('remix-chat-active')){document.body.classList.remove('remix-chat-active');anchor.after(panel);panel.hidden=true;}});window.openFuseRemix=()=>{modePicker.value='light';modePicker.dispatchEvent(new Event('change'));enableRemixMax();pendingRemix().then(job=>{checkRemix.hidden=!job;}).catch(()=>{});document.body.classList.remove('remix-chat-active');anchor.after(panel);panel.hidden=false;wrap.classList.add('remix-open');document.getElementById('remixTitle').focus();window.scrollTo(0,0)};document.getElementById('remixBack').onclick=()=>{document.body.classList.remove('remix-chat-active');anchor.after(panel);panel.hidden=true;wrap.classList.remove('remix-open');document.querySelector('[data-create-tool="Remix"]')?.focus()};document.getElementById('remixPresets').onclick=()=>{status.textContent='No presets are available yet. You can upload a reference video.'};const tiles=document.getElementById('remixTiles'),imageBox=images.closest('.remix-upload'),videoBox=video.closest('.remix-upload'),videoLabel=video.parentElement,presets=document.getElementById('remixPresets');let attachments=[],previewURL,remixSeconds=0,pilotSeconds=0;const resolutionPicker=document.getElementById('remixResolution');const modePicker=document.getElementById('remixMode');const remixModes={light:{model:'higgsfield/genjutsu-light/motion-transfer/v1.0',rates:{'480p':.10,'720p':.20,'1080p':.40}},pro:{model:'higgsfield/genjutsu/motion-transfer/v1.0',rates:{'480p':.154,'720p':.3446,'1080p':.8346}}};let savedRemixResolution=resolutionPicker.value;
+<script>(()=>{const panel=document.getElementById('remixBuilder'),wrap=panel.parentElement,status=document.getElementById('remixStatus'),video=document.getElementById('remixVideo'),images=document.getElementById('remixImages');let valid=false,revision=0;const uploaded=new WeakMap();const anchor=document.createComment('Scene Remix home');panel.before(anchor);window.addEventListener('fuse-remix-chat-view',({detail})=>{if(detail){wrap.classList.remove('remix-open');document.body.classList.add('remix-chat-active');document.getElementById('generationChat').after(panel);panel.hidden=false;}else if(document.body.classList.contains('remix-chat-active')){document.body.classList.remove('remix-chat-active');anchor.after(panel);panel.hidden=true;}});window.openFuseRemix=()=>{modePicker.value='light';modePicker.dispatchEvent(new Event('change'));enableRemixMax();pendingRemix().then(job=>{checkRemix.hidden=!job;}).catch(()=>{});document.body.classList.remove('remix-chat-active');anchor.after(panel);panel.hidden=false;wrap.classList.add('remix-open');document.getElementById('remixTitle').focus();window.scrollTo(0,0)};document.getElementById('remixBack').onclick=()=>{document.body.classList.remove('remix-chat-active');anchor.after(panel);panel.hidden=true;wrap.classList.remove('remix-open');document.querySelector('[data-create-tool="Remix"]')?.focus()};document.getElementById('remixPresets').onclick=()=>{status.textContent='No presets are available yet. You can upload a reference video.'};const tiles=document.getElementById('remixTiles'),imageBox=images.closest('.remix-upload'),videoBox=video.closest('.remix-upload'),videoLabel=video.parentElement,presets=document.getElementById('remixPresets');let attachments=[],previewURL,remixSeconds=0,pilotSeconds=0;const resolutionPicker=document.getElementById('remixResolution');const modePicker=document.getElementById('remixMode');const remixModes={light:{model:'higgsfield/genjutsu-light/motion-transfer/v1.0',rates:{'480p':.0739,'720p':.1471,'1080p':.2936}},pro:{model:'higgsfield/genjutsu/motion-transfer/v1.0',rates:{'480p':.154,'720p':.3446,'1080p':.8346}}};let savedRemixResolution=resolutionPicker.value;
+function estimateRemixCredits(usd){
+ const netPerCredit=(1250/15)*.75*.93-100/15;
+ return Math.ceil(usd*1500/(netPerCredit*.8)-1e-12);
+}
 function showEstimate(){
  if(modePicker.value==='max'){
-  document.getElementById('remixEstimate').textContent=pilotSeconds?'✦ '+Math.ceil(Math.round(pilotSeconds)*224/85):'· 1080p';return;}const rate=remixModes[modePicker.value].rates[resolutionPicker.value];const credits=Math.ceil(Math.ceil(remixSeconds)*rate*2800/85-1e-12);document.getElementById('remixEstimate').textContent=credits?'✦ '+credits:''}resolutionPicker.addEventListener('change',showEstimate);
+  document.getElementById('remixEstimate').textContent=pilotSeconds?'✦ '+estimateRemixCredits(Math.round(pilotSeconds)*.08):'· 1080p';return;}const rate=remixModes[modePicker.value].rates[resolutionPicker.value];const credits=(remixSeconds?estimateRemixCredits(Math.ceil(remixSeconds)*rate):0);document.getElementById('remixEstimate').textContent=credits?'✦ '+credits:''}resolutionPicker.addEventListener('change',showEstimate);
 modePicker.addEventListener('change',()=>{
  const max=modePicker.value==='max';
  if(max){savedRemixResolution=resolutionPicker.value;resolutionPicker.value='1080p';}
@@ -712,6 +716,11 @@ checkRemix.onclick=async()=>{
  catch(error){status.textContent=error.message;}
  finally{pilotBusy=false;syncGenerate();checkRemix.disabled=false;}
 };
+window.submitFuseRemixMax=async(body,credits,requestId)=>{
+ const session=await Fuse.session();
+ await magiRequest({...body,action:'max',requestId,accepted_credits:credits,confirm:true});
+ return {request_id:'scene-pilot:'+session.user.id+':'+requestId};
+};
 async function runPilot(body,acceptedSeconds,billed){
  const requestId=crypto.randomUUID();
  let acceptedCredits;
@@ -722,6 +731,10 @@ async function runPilot(body,acceptedSeconds,billed){
    status.textContent='Generation canceled.';
    return;
   }
+  if(!window.startFuseRemixChat)throw Error('Chat is still loading. Try again in a moment.');
+  const assets=[{name:'Reference video',kind:'video',url:body.video_url},...body.image_urls.map((url,index)=>({name:'Attachment '+(index+1),kind:'image',url}))];
+  await window.startFuseRemixChat({model:'remix-max',inputs:body},acceptedCredits,assets);
+  return;
  }
 
  const session=await Fuse.session();
