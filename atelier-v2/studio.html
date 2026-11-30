@@ -180,13 +180,13 @@
   <link rel="stylesheet" href="influencer-create.css?v=11">
 <main class="create-wrap"><section id="remixBuilder" class="influencer-builder" hidden aria-labelledby="remixTitle"><div class="influencer-heading"><h1 id="remixTitle" tabindex="-1">Create A Remix</h1><button type="button" class="influencer-back" id="remixBack">Back to Create</button></div><p class="remix-tagline">Their moves. Your character. Your scene.</p><div class="remix-preview" role="img" aria-label="Scene Remix preview video: Build Yours"><video autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1" poster="/atelier-v2/create-media/scene-remix.webp"><source src="https://pub-f4b13b406b604465ab1a6cbf282141ad.r2.dev/directorria/reels/1000263708-92819f77cdf3.mp4" type="video/mp4"></video><div class="influencer-banner-copy" aria-hidden="true"><strong>SCENE REMIX</strong><svg class="influencer-banner-stroke" viewBox="0 0 260 24" aria-hidden="true" focusable="false"><defs><linearGradient id="remixBannerStroke" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFE66A"/><stop offset=".42" stop-color="#DFFF4E"/><stop offset=".73" stop-color="#EEFFE0"/><stop offset="1" stop-color="#FFE66A"/></linearGradient></defs><path d="M10 16C60 5 132 9 250 12" fill="none" stroke="url(#remixBannerStroke)" stroke-width="4" stroke-linecap="round"/></svg><span>Build Yours <span class="influencer-banner-hand" aria-hidden="true">👇︎</span></span></div></div><div class="remix-upload"><label><span class="remix-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></span><strong>Add a reference video to edit</strong><small>Video duration: 4–15 seconds</small><input id="remixVideo" type="file" accept="video/*" aria-label="Add a reference video to edit"></label><button type="button" id="remixPresets">⊞ &nbsp; Presets</button></div><label class="remix-target-label" for="remixTarget">Who should we replace?</label><input id="remixTarget" maxlength="200" placeholder="e.g. The grandma in the patterned dress"><h2>Attachments</h2><div class="remix-upload"><label><span class="remix-icons"><span class="remix-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span><span class="remix-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m8 4-5 3 2 5 3-1v9h8v-9l3 1 2-5-5-3a4 4 0 0 1-8 0Z"/></svg></span><span class="remix-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3 9 5v9l-9 5-9-5V8l9-5Zm0 9 9-4M3 8l9 4v10"/></svg></span></span><strong>Add your characters, products or clothes</strong><small>Up to 10 images</small><input id="remixImages" type="file" accept="image/*" multiple aria-label="Add up to 10 attachment images"></label></div><div id="remixTiles" hidden></div><details id="remixPilot" hidden style="margin:12px 0">
 <summary>Scene Remix admin pilot</summary>
-<p>WaveSpeed MAGI‑2 only. Upload a 4–30 second clip and character images for a silent 1080p render at $0.08 per output second.</p>
+<p>MAGI‑2 only. Upload a 4–30 second clip and character images for a silent 1080p render at $0.08 per output second.</p>
 <label for="remixMotionMode">Motion reference</label>
 <select id="remixMotionMode"><option value="original">Original video</option><option value="prepared">Approved depth preview</option></select>
 <button type="button" id="remixPilotMagi" hidden>Generate MAGI‑2 · 1080p</button>
 <fieldset style="margin:12px 0">
 <legend>Subject-only motion preview</legend>
-<p>Use a 4–15 second source up to 1080p. In the subject field, include the dancer and any bag or strap to replace. Fuse can prepare both layers through WaveSpeed after showing the price.</p>
+<p>Use a 4–15 second source up to 1080p. In the subject field, include the dancer and any bag or strap to replace. Fuse can prepare both layers automatically after showing the price.</p>
 <details><summary>Use existing depth and mask files</summary>
 <label>Depth video <input id="remixDepth" type="file" accept="video/mp4,video/quicktime"></label>
 <label>Subject mask video <input id="remixMask" type="file" accept="video/mp4,video/quicktime"></label>
@@ -436,11 +436,11 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="fuse-shell.js?v=remix-headers-1"></script>
   <script src="media-download.js?v=creation-save-4"></script>
-  <script src="create-composer.js?v=signed-uploads-1" defer></script>
+  <script src="create-composer.js?v=sheet-portrait-1" defer></script>
   <script src="influencer-catalog.js?v=3" defer></script>
   <script src="influencer-scratch.js?v=10" defer></script>
   <script src="influencer-create.js?v=15" defer></script>
-<script>(()=>{const panel=document.getElementById('remixBuilder'),wrap=panel.parentElement,status=document.getElementById('remixStatus'),video=document.getElementById('remixVideo'),images=document.getElementById('remixImages');let valid=false,revision=0;const uploaded=new WeakMap();const anchor=document.createComment('Scene Remix home');panel.before(anchor);window.addEventListener('fuse-remix-chat-view',({detail})=>{if(detail){wrap.classList.remove('remix-open');document.body.classList.add('remix-chat-active');document.getElementById('generationChat').after(panel);panel.hidden=false;}else if(document.body.classList.contains('remix-chat-active')){document.body.classList.remove('remix-chat-active');anchor.after(panel);panel.hidden=true;}});window.openFuseRemix=()=>{modePicker.value='light';modePicker.dispatchEvent(new Event('change'));enableRemixMax();document.body.classList.remove('remix-chat-active');anchor.after(panel);panel.hidden=false;wrap.classList.add('remix-open');document.getElementById('remixTitle').focus();window.scrollTo(0,0)};document.getElementById('remixBack').onclick=()=>{document.body.classList.remove('remix-chat-active');anchor.after(panel);panel.hidden=true;wrap.classList.remove('remix-open');document.querySelector('[data-create-tool="Remix"]')?.focus()};document.getElementById('remixPresets').onclick=()=>{status.textContent='No presets are available yet. You can upload a reference video.'};const tiles=document.getElementById('remixTiles'),imageBox=images.closest('.remix-upload'),videoBox=video.closest('.remix-upload'),videoLabel=video.parentElement,presets=document.getElementById('remixPresets');let attachments=[],previewURL,remixSeconds=0,pilotSeconds=0;const resolutionPicker=document.getElementById('remixResolution');const modePicker=document.getElementById('remixMode');const remixModes={light:{model:'higgsfield/genjutsu-light/motion-transfer/v1.0',rates:{'480p':.10,'720p':.20,'1080p':.40}},pro:{model:'higgsfield/genjutsu/motion-transfer/v1.0',rates:{'480p':.154,'720p':.3446,'1080p':.8346}}};let savedRemixResolution=resolutionPicker.value;
+<script>(()=>{const panel=document.getElementById('remixBuilder'),wrap=panel.parentElement,status=document.getElementById('remixStatus'),video=document.getElementById('remixVideo'),images=document.getElementById('remixImages');let valid=false,revision=0;const uploaded=new WeakMap();const anchor=document.createComment('Scene Remix home');panel.before(anchor);window.addEventListener('fuse-remix-chat-view',({detail})=>{if(detail){wrap.classList.remove('remix-open');document.body.classList.add('remix-chat-active');document.getElementById('generationChat').after(panel);panel.hidden=false;}else if(document.body.classList.contains('remix-chat-active')){document.body.classList.remove('remix-chat-active');anchor.after(panel);panel.hidden=true;}});window.openFuseRemix=()=>{modePicker.value='light';modePicker.dispatchEvent(new Event('change'));enableRemixMax();pendingRemix().then(job=>{checkRemix.hidden=!job;}).catch(()=>{});document.body.classList.remove('remix-chat-active');anchor.after(panel);panel.hidden=false;wrap.classList.add('remix-open');document.getElementById('remixTitle').focus();window.scrollTo(0,0)};document.getElementById('remixBack').onclick=()=>{document.body.classList.remove('remix-chat-active');anchor.after(panel);panel.hidden=true;wrap.classList.remove('remix-open');document.querySelector('[data-create-tool="Remix"]')?.focus()};document.getElementById('remixPresets').onclick=()=>{status.textContent='No presets are available yet. You can upload a reference video.'};const tiles=document.getElementById('remixTiles'),imageBox=images.closest('.remix-upload'),videoBox=video.closest('.remix-upload'),videoLabel=video.parentElement,presets=document.getElementById('remixPresets');let attachments=[],previewURL,remixSeconds=0,pilotSeconds=0;const resolutionPicker=document.getElementById('remixResolution');const modePicker=document.getElementById('remixMode');const remixModes={light:{model:'higgsfield/genjutsu-light/motion-transfer/v1.0',rates:{'480p':.10,'720p':.20,'1080p':.40}},pro:{model:'higgsfield/genjutsu/motion-transfer/v1.0',rates:{'480p':.154,'720p':.3446,'1080p':.8346}}};let savedRemixResolution=resolutionPicker.value;
 function showEstimate(){
  if(modePicker.value==='max'){
   document.getElementById('remixEstimate').textContent=pilotSeconds?'✦ '+Math.ceil(Math.round(pilotSeconds)*224/85):'· 1080p';return;}const rate=remixModes[modePicker.value].rates[resolutionPicker.value];const credits=Math.ceil(Math.ceil(remixSeconds)*rate*2800/85-1e-12);document.getElementById('remixEstimate').textContent=credits?'✦ '+credits:''}resolutionPicker.addEventListener('change',showEstimate);
@@ -500,9 +500,9 @@ async function uploadRemixReference(file,session){
 async function magiRequest(body){
  const session=await Fuse.session();
  const response=await fetch('/api/remix-wavespeed-pilot',{method:'POST',credentials:'omit',headers:{authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(55000)});
- if(response.status===431)throw Error('The server rejected the request headers. Check your WaveSpeed history before retrying.');
+ if(response.status===431)throw Error('The server rejected the request headers. Check your remix status before retrying.');
  const result=await response.json();
- if(!response.ok)throw Error(result.error||'MAGI‑2 request could not be completed.');
+ if(!response.ok)throw Object.assign(Error((result.error||'Remix request could not be completed.').replace(/wavespeed/gi,'render service')),{status:response.status});
  return result;
 }
 async function preparePilotReference(file){
@@ -647,7 +647,7 @@ document.getElementById('remixPrepare').onclick=async function(){
    const quote=await magiRequest({...body,action:'motion-quote'});
    if(source!==video.files[0]||depthInput.files.length||maskInput.files.length||!document.getElementById('remixRights').checked)return;
    const estimate=(Math.ceil(quote.prepUsd*100-1e-9)/100).toFixed(2);
-   if(!window.confirm('Prepare the WaveSpeed depth and subject mask? Estimated total: $'+estimate+'. MAGI‑2 video generation is a separate confirmation.')){status.textContent='Motion preparation canceled.';return;}
+   if(!window.confirm('Prepare the depth and subject mask? Estimated total: $'+estimate+'. MAGI‑2 video generation is a separate confirmation.')){status.textContent='Motion preparation canceled.';return;}
    const requestId=crypto.randomUUID();
    status.textContent='Submitting depth and subject mask jobs…';
    await magiRequest({...body,action:'motion-start',requestId,acceptedPrepUsd:quote.prepUsd});
@@ -658,7 +658,7 @@ document.getElementById('remixPrepare').onclick=async function(){
     if(result.status==='completed')break;
     if(result.status==='failed'||result.status==='unknown')throw Error(result.error);
    }
-   if(result?.status!=='completed')throw Error('Preparation is still pending. Check WaveSpeed before paying for another attempt.');
+   if(result?.status!=='completed')throw Error('Preparation is still pending. Contact support before paying for another attempt.');
   }
   if(source!==video.files[0]||depth!==depthInput.files[0]||mask!==maskInput.files[0]){status.textContent='References changed. Prepare the new preview.';return;}
   preparedMotion={source,subject,preview:result.preview,token:result.token};
@@ -669,6 +669,48 @@ document.getElementById('remixPrepare').onclick=async function(){
   status.textContent='Motion preview ready. Review the whole clip before approving.';
  }catch(error){status.textContent=error.message;}
  finally{pilotBusy=false;this.disabled=false;}
+};
+const checkRemix=document.createElement('button');
+checkRemix.type='button';
+checkRemix.textContent='Check remix status';
+checkRemix.hidden=true;
+status.after(checkRemix);
+async function pendingRemix(){
+ const session=await Fuse.session();
+ if(!session?.user?.id)return null;
+ const key='fuse.remix.pending:'+session.user.id;
+ try{const job=JSON.parse(sessionStorage.getItem(key)||'null');return job?{key,job}:null;}catch{return null;}
+}
+async function watchRemix(key,job){
+ for(let attempt=0;attempt<55;attempt++){
+  if(attempt)await new Promise(resolve=>setTimeout(resolve,attempt<15?3000:6500));
+  let result;
+  try{result=await magiRequest({action:'status',requestId:job.requestId});}catch{
+   status.textContent='Reconnecting to your remix…';continue;
+  }
+  if(result.status==='completed'&&result.output){
+   sessionStorage.removeItem(key);checkRemix.hidden=true;
+   pilotResult.src=result.output;pilotResult.hidden=false;status.textContent='Your remix is ready.';return;
+  }
+  if(result.status==='failed'){
+   sessionStorage.removeItem(key);checkRemix.hidden=true;
+   throw Error(result.refunded?'Generation failed. Your Fuse credits were returned.':'Generation failed. Job ID: '+job.requestId);
+  }
+  if(result.status==='export_failed')throw Error('The render finished. Tap Check remix status to retry saving it.');
+  if(result.status==='unknown')throw Error('Submission could not be confirmed. Contact support with job ID '+job.requestId+'.');
+  const stage=['pending','queued','created'].includes(result.status)?'Queued':'Rendering';
+  status.textContent=stage+' · '+Math.floor((Date.now()-job.started)/1000)+'s';
+ }
+ status.textContent='Your remix may still be processing. Tap Check remix status to check the same job.';
+}
+checkRemix.onclick=async()=>{
+ if(pilotBusy)return;
+ const pending=await pendingRemix();
+ if(!pending||pilotBusy)return;
+ pilotBusy=true;syncGenerate();checkRemix.disabled=true;
+ try{await watchRemix(pending.key,pending.job);}
+ catch(error){status.textContent=error.message;}
+ finally{pilotBusy=false;syncGenerate();checkRemix.disabled=false;}
 };
 async function runPilot(body,acceptedSeconds,billed){
  const requestId=crypto.randomUUID();
@@ -682,31 +724,25 @@ async function runPilot(body,acceptedSeconds,billed){
   }
  }
 
- const label='WaveSpeed MAGI‑2 1080p generation';
+ const session=await Fuse.session();
+ const key='fuse.remix.pending:'+session.user.id;
+ const job={requestId,started:Date.now()};
+ sessionStorage.setItem(key,JSON.stringify(job));
+ checkRemix.hidden=false;checkRemix.disabled=true;
  pilotResult.hidden=true;pilotResult.removeAttribute('src');
- const submittedAt=Date.now();
- status.textContent='Checking references and submitting to WaveSpeed…';
- await magiRequest({...body,action:billed?'max':'magi',requestId,acceptedSeconds,accepted_credits:acceptedCredits,confirm:true});
- const queuedAt=Date.now();
- const handoff=Math.round((queuedAt-submittedAt)/1000);
- for(let attempt=0;attempt<100;attempt++){
-  status.textContent='WaveSpeed queue and render · '+Math.floor((Date.now()-queuedAt)/1000)+'s';
-  await new Promise(resolve=>setTimeout(resolve,3000));
-  let result;
-  try{result=await magiRequest({action:'status',requestId});}catch{continue;}
-  if(result.status==='completed'){
-   if(!result.output)throw Error('The provider completed without a video URL.');
-   pilotResult.src=result.output;pilotResult.hidden=false;
-   status.textContent=label+' is ready. References and submission: '+handoff+'s. WaveSpeed queue and render: '+Math.round((Date.now()-queuedAt)/1000)+'s.';
-   return;
+ status.textContent='Submitting your remix…';
+ try{
+  await magiRequest({...body,action:billed?'max':'magi',requestId,acceptedSeconds,accepted_credits:acceptedCredits,confirm:true});
+  await watchRemix(key,job);
+ }catch(error){
+  if([400,401,402,403,409,503].includes(error.status)){
+   sessionStorage.removeItem(key);
+   checkRemix.hidden=true;
   }
-  if(result.status==='export_failed')throw Error('WaveSpeed finished, but Fuse could not export at the source frame size. Check this job before generating again.');
-  if(result.status==='failed')throw Error(result.refunded?'Generation failed. Your Fuse credits were returned.':'Generation failed. Job ID: '+requestId);
-  if(result.status==='unknown')throw Error('Submission could not be confirmed. Contact support before retrying. Job ID: '+requestId);
- }
- status.textContent='The provider is still processing. Check provider history before submitting again.';
+  throw error;
+ }finally{checkRemix.disabled=false;}
 }
-const generateRemix=async function(pilotAction){if(pilotBusy)return;if(!valid||!attachments.length){status.textContent='Add a reference video and at least one image.';return}let acceptedSeconds,approvedMotion;
+const generateRemix=async function(pilotAction){if(pilotBusy)return;if(pilotAction&&await pendingRemix())return checkRemix.onclick();if(pilotBusy)return;if(!valid||!attachments.length){status.textContent='Add a reference video and at least one image.';return}let acceptedSeconds,approvedMotion;
 if(pilotAction){
  const motionMode=pilotAction==='max'?'original':document.getElementById('remixMotionMode').value;
  if(motionMode==='prepared'){
@@ -715,7 +751,7 @@ if(pilotAction){
  }
  if(!Number.isFinite(pilotSeconds)||pilotSeconds<4||pilotSeconds>30){status.textContent='Wait for the preview to load, then use a clip between 4 and 30 seconds.';return;}
  acceptedSeconds=Math.round(pilotSeconds);
- if(pilotAction!=='max'&&!window.confirm('Generate one MAGI‑2 video? '+acceptedSeconds+' output seconds · $'+(acceptedSeconds*.08).toFixed(2)+' estimated WaveSpeed charge.'))return;
+ if(pilotAction!=='max'&&!window.confirm('Generate one MAGI‑2 video? '+acceptedSeconds+' output seconds · $'+(acceptedSeconds*.08).toFixed(2)+' estimated render charge.'))return;
 }
 this.disabled=true;pilotBusy=true;try{const subject=target.value.trim(),custom=prompt.value.trim();if(!subject&&(!custom||prompt.value===lastDraft)){status.textContent='Describe who to replace under the reference video.';target.focus();return;}const mode=modePicker.value,resolution=resolutionPicker.value;if(mode==='pro'&&attachments.length>8){status.textContent='Remix Pro supports up to 8 images. Remove extra attachments before generating.';return;}const displayed=Number(document.getElementById('remixEstimate').textContent.match(/\d+/)?.[0]);const imageFiles=attachments.map(x=>x.file),source=video.files[0],promptValue=prompt.value,hasCustomPrompt=custom&&promptValue!==lastDraft;const session=await getRemixUploadSession();if(!session?.user?.id)throw Error('Please sign in to create.');status.textContent='Uploading references…';const draft=hasCustomPrompt?custom:['VIDEO REFERENCE: @(video_1)',...imageFiles.map((_,i)=>'ATTACHMENT '+(i+1)+': @(image_'+(i+1)+')'),'Replace only '+subject+(imageFiles.length===1?' with the character in @(image_1).':' using the attached references in order. Match each reference to its corresponding look in the video.'),'Preserve the original performance, timing, background, camera, edits and audio. Keep identity consistent. Avoid blended faces, duplicates and distortions.'].join('\n\n');const [video_url,image_urls]=pilotAction==='magi'
  ? await uploadPilotReferences([source,...imageFiles],session.user.id)

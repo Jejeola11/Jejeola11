@@ -136,9 +136,10 @@ exports.handler = async (event) => {
   // WaveSpeed account. Only substitute a known edit-capable default for
   // models that genuinely have no editing variant at all (e.g. flux-schnell).
   const selectedModel = body.model || 'flux-schnell-image';
-  const directGPT = !!require('./_openai-direct').imageModel(selectedModel);
+  
    if(influencerSheet && (selectedModel!=='gpt-image-2.5-sunburst'||body.resolution!=='2k'||body.quality!=='high'||body.count!==1||referenceCount>14))return json(400,{error:'Invalid influencer sheet settings.'});
-  const forceWaveSpeed = body.provider === 'wavespeed';
+  const directGPT = !influencerSheet && !!require('./_openai-direct').imageModel(selectedModel);
+  const forceWaveSpeed = influencerSheet || body.provider === 'wavespeed';
   const requestedResolution = ['1k','2k','4k'].includes(String(body.resolution || '').toLowerCase())
     ? String(body.resolution).toLowerCase() : null;
   const requestedQuality = ['low','medium','high','xhigh','max'].includes(String(body.quality || '').toLowerCase())
@@ -157,7 +158,7 @@ exports.handler = async (event) => {
     return json(403, { error: 'This model requires a subscription. Upgrade to unlock all models.', code: 'PLAN_REQUIRED' });
   }
   if (forceWaveSpeed && !directGPT && !hasWaveSpeed()) {
-    return json(503, { error: 'WaveSpeed is not configured on this deployment yet.' });
+    return json(503, { error: 'Image generation is temporarily unavailable.' });
   }
   // Trial-tier cap — a free user who has never actually paid Fuse Studio
   // anything can only spend their signup/streak giveaway credits on the
@@ -231,7 +232,7 @@ exports.handler = async (event) => {
         try {
           const r = await submitImageWS(model, {
             prompt, aspect, images: hostedRefs,
-            size: influencerSheet ? '1776x2368' : undefined,
+            waveOnly: influencerSheet,
             resolution: (forceWaveSpeed || directGPT) ? resolution : undefined,
             quality: (forceWaveSpeed || directGPT) ? requestedQuality : undefined,
           });
@@ -239,7 +240,7 @@ exports.handler = async (event) => {
           if (forceWaveSpeed) throw new Error('This image model is not available on WaveSpeed.');
         } catch (e) {
           if (!firstError) firstError = e;
-          if (directGPT) {if(e.uncertain)uncertainSubmissions++;return null;}
+          if (directGPT || influencerSheet) {if(e.uncertain)uncertainSubmissions++;return null;}
           if (forceWaveSpeed) return null;
         }
       }
@@ -269,7 +270,7 @@ exports.handler = async (event) => {
     return json(200, { request_ids: ids, request_id: ids[0], credits: balance + refund, watermark: plan === 'free' && !isAdmin });
   } catch (e) {
     try { if (db && user && cost && !e.uncertain) await require('./_openai-direct').refund(db,user.id,cost); } catch (_) {}
-    return json(502, { error: (e && e.message) || 'Generation failed', refunded: e.uncertain ? 0 : cost });
+    return json(502, { error: influencerSheet ? (e.uncertain ? 'Submission needs checking. Contact support before retrying.' : 'Could not start the character sheet. Please try again.') : ((e && e.message) || 'Generation failed'), refunded: e.uncertain ? 0 : cost });
   }
   } catch (fatal) {
     return json(500, { error: 'Server error — please try again.' });

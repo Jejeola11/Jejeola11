@@ -118,7 +118,7 @@ async function chatCompletion({ prompt, imageUrl, model, timeoutMs = 9000 }) {
   try {
     res = await fetch(`${WS_LLM_BASE}/chat/completions`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${process.env.WAVESPEED_KEY}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${process.env.WAVESPEED_KEY || process.env.WAVESPEED_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: wsModel, max_tokens:4096, messages: [{ role: 'user', content }] }),
       signal: controller.signal,
     });
@@ -264,16 +264,17 @@ const GOOGLE_FALLBACK_WS_ROUTES = {
 function durInt(duration) { return parseInt(duration, 10) || 5; }
 
 // --- WaveSpeed transport -----------------------------------------------------
-async function wsSubmit(model, body) {
+async function wsSubmit(model, body, trackUncertainty=false) {
   const res = await fetch(`${WS_BASE}/${model}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.WAVESPEED_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  });
+    ...(trackUncertainty ? {signal:AbortSignal.timeout(35000)} : {}),
+  }).catch(error=>{if(trackUncertainty)error.uncertain=true;throw error;});
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((j && (j.message || j.error)) || ('WaveSpeed HTTP ' + res.status));
+  if (!res.ok) throw Object.assign(new Error((j && (j.message || j.error)) || ('WaveSpeed HTTP ' + res.status)),{uncertain:trackUncertainty&&res.status>=500});
   const id = j.data && j.data.id;
-  if (!id) throw new Error('WaveSpeed did not return a task id');
+  if (!id) throw Object.assign(new Error('WaveSpeed did not return a task id'),{uncertain:trackUncertainty});
   return id;
 }
 
@@ -689,7 +690,7 @@ const FLYER_IMAGE_ROUTES = {
 // fall back to their own MuAPI route — same graceful-degrade pattern as
 // submitImageGoogle.
 async function submitFlyerImage(model, { prompt, aspect, images }) {
-  if(require('./_openai-direct').imageModel(model))return require('./_openai-direct').submitImage(model,{prompt,aspect,images});
+  if(!waveOnly&&require('./_openai-direct').imageModel(model))return require('./_openai-direct').submitImage(model,{prompt,aspect,images});
   const wsModel = FLYER_IMAGE_ROUTES[model];
   if (!wsModel || !hasWaveSpeed()) return null;
   const body = { prompt, aspect_ratio: aspect || '4:5' };
@@ -751,7 +752,7 @@ function wsResolution(route, resolution) {
 // Returns null when this model has no WaveSpeed route or the key isn't set.
 // The dedicated Fuse Atelier creator can request WaveSpeed-only mode at the
 // API layer; older callers still retain their normal fallback behavior.
-async function submitImageWS(model, { prompt, aspect, images, resolution, quality, size }) {
+async function submitImageWS(model, { prompt, aspect, images, resolution, quality, size, waveOnly }) {
   if(require('./_openai-direct').imageModel(model))return require('./_openai-direct').submitImage(model,{prompt,aspect,images,resolution,quality,size});
   const route = IMAGE_ROUTES[model];
   if (!route || !hasWaveSpeed()) return null;
@@ -767,7 +768,7 @@ async function submitImageWS(model, { prompt, aspect, images, resolution, qualit
     if (route.singleImage) body[route.imageField || 'image'] = images[0];
     else body.images = images.slice(0, route.maxImages || 3);
   }
-  const id = await wsSubmit(wsModel, body);
+  const id = await wsSubmit(wsModel, body, waveOnly);
   return { requestId: 'ws:' + id, provider: 'wavespeed' };
 }
 

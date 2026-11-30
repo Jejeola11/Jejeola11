@@ -91,7 +91,8 @@ const preparationModels={
 };
 async function waveResult(prediction){
  const response=await fetch(waveBase+'predictions/'+encodeURIComponent(prediction)+'/result',{headers:waveHeaders,signal:AbortSignal.timeout(12000)});
- const data=(await response.json()).data;
+ const payload=await response.json();
+   const data=payload.data||payload;
  if(!response.ok||!data)throw Error('WaveSpeed status is unavailable.');
  return data;
 }
@@ -152,7 +153,7 @@ exports.handler=async event=>{
   const depth=jobs.find(row=>row.request_id===base+'depth'),mask=jobs.find(row=>row.request_id===base+'mask');
   if(depth.meta?.preview)return json(200,{status:'completed',...depth.meta.preview});
   if(jobs.some(row=>row.status==='failed'))return json(200,{status:'failed',error:'A preparation job was declined. Check the existing WaveSpeed jobs before starting another.'});
-  if(jobs.some(row=>row.meta?.submission_unknown))return json(200,{status:'unknown',error:'A preparation submission could not be confirmed. Check WaveSpeed history before trying again.'});
+  if(jobs.some(row=>row.meta?.submission_unknown))return json(200,{status:'unknown',error:'A preparation submission could not be confirmed. Contact support before trying again.'});
   if(jobs.some(row=>!row.meta?.prediction))return json(200,{status:'processing'});
   let results;
   try{results=await Promise.all([depth,mask].map(row=>waveResult(row.meta.prediction)));}
@@ -251,7 +252,7 @@ exports.handler=async event=>{
     return json(200,{status:'failed',refunded:refund.data===true&&job.data.meta?.charged===true});
    }
    return json(200,{status:result.status,output:result.url||null});
-  }catch{return json(502,{error:'Could not check WaveSpeed status.'});}
+  }catch{return json(502,{error:'Could not check video status.'});}
  }
  if(!['magi','max','max-quote'].includes(action)||(action!=='max-quote'&&body.confirm!==true))return json(400,{error:'Confirm the MAGI-2 request.'});
  if(!waveKey)return json(503,{error:'WaveSpeed is not configured.'});
