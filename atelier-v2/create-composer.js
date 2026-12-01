@@ -271,9 +271,16 @@ async function generate(){
   if(prep.cancelled)return;
   pendingPreparation=null;
   renderThreads();
-  for(const t of batch){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent='Submitting to provider…';}
+  for(const t of batch){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent='Sending your generation…';}
   for(let i=0;i<batch.length;i++){const turn=batch[i];turn.assets=assets.map(a=>({name:a.name,kind:a.kind,url:a.url}));try{
-   const data=await Fuse.api('wavespeed-run',{model:model.id,inputs:request,accepted_credits:accepted,client_request_id:turn.id});
+   const auth=await headers();
+   const response=await fetch('/api/wavespeed-run',{
+    method:'POST',credentials:'omit',headers:{...auth,'Content-Type':'application/json'},
+    body:JSON.stringify({model:model.id,inputs:request,accepted_credits:accepted,client_request_id:turn.id}),
+    signal:AbortSignal.timeout(75000)
+   }).catch(()=>{throw Error('Submission could not be confirmed. Check your Library before retrying.');});
+   const data=await response.json().catch(()=>null);
+   if(!response.ok||!data?.request_id)throw Error(data?.error||'Submission could not be confirmed. Check your Library before retrying.');
    turn.generationSettings=Object.fromEntries(Object.entries(request).filter(([k])=>k!=='prompt'&&!isMedia(k,props()[k]||{})));turn.generationBatch=count;turn.generationAutoAspect=state.imageAutoAspect;turn.request_id=data.request_id;turn.status='processing';turn.started_at=Date.now();
    try{const jobs=JSON.parse(localStorage.getItem('fuse_pending_jobs')||'[]');jobs.push({request_id:data.request_id,endpoint:'job-status',mediaType:turn.kind,label:turn.prompt.slice(0,60),model:model.id,started_at:turn.started_at});localStorage.setItem('fuse_pending_jobs',JSON.stringify(jobs))}catch{}
   }catch(e){turn.status='failed';turn.error=e.message;prep.failed=true;for(const next of batch.slice(i+1)){next.status='failed';next.error='Not submitted because the earlier image could not start.';}note(e.message);break;}saveThreads();renderThreads();}
