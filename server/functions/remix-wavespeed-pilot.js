@@ -281,7 +281,8 @@ exports.handler=async event=>{
   quoted={provider_usd:duration*.08,inputs:{prompt,duration,aspect_ratio,images:image_urls,videos:[motionUrl],generate_audio:false}};
  }catch(error){return json(400,{error:error.message||'Invalid reference media.'});}
  // Apply the same NGN conversion and credit denomination used by Scene Remix.
- const credits=require('./_remix-pricing')(quoted.provider_usd);
+ const baseCredits=require('./_remix-pricing')(quoted.provider_usd);
+ const credits=baseCredits+(action==='magi'?0:3);
  if(action==='max-quote')return json(200,{credits});
  if(action==='max'&&body.accepted_credits!==credits)return json(409,{error:'Review the updated credit quote before generating.',credits});
  const meta={provider:'wavespeed-magi-scene-pilot',provider_usd_quote:quoted.provider_usd,source_frame:sourceFrame};

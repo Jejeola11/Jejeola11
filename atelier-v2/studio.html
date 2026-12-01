@@ -447,7 +447,7 @@ function estimateRemixCredits(usd){
 }
 function showEstimate(){
  if(modePicker.value==='max'){
-  document.getElementById('remixEstimate').textContent=pilotSeconds?'✦ '+estimateRemixCredits(Math.round(pilotSeconds)*.08):'· 1080p';return;}const rate=remixModes[modePicker.value].rates[resolutionPicker.value];const credits=(remixSeconds?estimateRemixCredits(Math.ceil(remixSeconds)*rate):0);document.getElementById('remixEstimate').textContent=credits?'✦ '+credits:''}resolutionPicker.addEventListener('change',showEstimate);
+  document.getElementById('remixEstimate').textContent=pilotSeconds?'✦ '+(estimateRemixCredits(Math.round(pilotSeconds)*.08)+3):'· 1080p';return;}const rate=remixModes[modePicker.value].rates[resolutionPicker.value];const credits=(remixSeconds?estimateRemixCredits(Math.ceil(remixSeconds)*rate):0);document.getElementById('remixEstimate').textContent=credits?'✦ '+credits:''}resolutionPicker.addEventListener('change',showEstimate);
 modePicker.addEventListener('change',()=>{
  const max=modePicker.value==='max';
  if(max){savedRemixResolution=resolutionPicker.value;resolutionPicker.value='1080p';}
