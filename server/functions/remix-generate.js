@@ -18,6 +18,6 @@ exports.handler=async event=>{
    return json(200,{uploadUrl:data.signedUrl,publicUrl:bucket.getPublicUrl(path).data.publicUrl});
   }catch{return json(502,{error:'Could not prepare reference upload. Please retry.'});}
  }
- if(!['higgsfield/genjutsu-light/motion-transfer/v1.0','higgsfield/genjutsu/motion-transfer/v1.0'].includes(body?.model))return json(400,{error:'Choose Scene Remix.'});
+ if(body?.model!=='higgsfield/genjutsu-light/motion-transfer/v1.0')return json(400,{error:'Choose Scene Remix.'});
  return run(event,body,user);
 };

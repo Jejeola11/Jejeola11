@@ -690,7 +690,7 @@ const FLYER_IMAGE_ROUTES = {
 // fall back to their own MuAPI route — same graceful-degrade pattern as
 // submitImageGoogle.
 async function submitFlyerImage(model, { prompt, aspect, images }) {
-  if(!waveOnly&&require('./_openai-direct').imageModel(model))return require('./_openai-direct').submitImage(model,{prompt,aspect,images});
+  if(require('./_openai-direct').imageModel(model))return require('./_openai-direct').submitImage(model,{prompt,aspect,images});
   const wsModel = FLYER_IMAGE_ROUTES[model];
   if (!wsModel || !hasWaveSpeed()) return null;
   const body = { prompt, aspect_ratio: aspect || '4:5' };
@@ -753,7 +753,7 @@ function wsResolution(route, resolution) {
 // The dedicated Fuse Atelier creator can request WaveSpeed-only mode at the
 // API layer; older callers still retain their normal fallback behavior.
 async function submitImageWS(model, { prompt, aspect, images, resolution, quality, size, waveOnly }) {
-  if(require('./_openai-direct').imageModel(model))return require('./_openai-direct').submitImage(model,{prompt,aspect,images,resolution,quality,size});
+  if(!waveOnly&&require('./_openai-direct').imageModel(model))return require('./_openai-direct').submitImage(model,{prompt,aspect,images,resolution,quality,size});
   const route = IMAGE_ROUTES[model];
   if (!route || !hasWaveSpeed()) return null;
   const hasRefs = Array.isArray(images) && images.length > 0;
