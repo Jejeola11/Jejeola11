@@ -1,7 +1,6 @@
 (() => {
   const signup = document.querySelector('.public-signup');
-  const client = window.__fuseClient ||= window.supabase?.createClient('https://rgbweaimkcndjznlazho.supabase.co','sb_publishable_S3IEOR8vkWkXEdGtx8fGjw_nH8c4fV3');
-  client?.auth.getSession().then(async ({data}) => {
+  Fuse.client().then(client => client.auth.getSession()).then(async ({data}) => {
     if (!data.session || !signup) return;
     signup.hidden = true;
     const user=data.session.user;

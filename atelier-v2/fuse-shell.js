@@ -179,11 +179,35 @@
   document.addEventListener('visibilitychange',update);
   reduce.addEventListener?.('change',update);
 
+  let pendingAuthSdk;
+  function loadAuthSdk(){
+    if(window.supabase?.createClient)return Promise.resolve();
+    if(!pendingAuthSdk){
+      pendingAuthSdk=new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        const fail=()=>{
+          clearTimeout(timer);
+          script.remove();
+          reject(Error('Sign-in could not load. Please try again.'));
+        };
+        const timer=setTimeout(fail,12000);
+        script.src='/atelier-v2/vendor/supabase-2.45.4.js';
+        script.onload=()=>{
+          clearTimeout(timer);
+          if(window.supabase?.createClient)resolve();
+          else fail();
+        };
+        script.onerror=fail;
+        document.head.append(script);
+      }).catch(error=>{pendingAuthSdk=null;throw error;});
+    }
+    return pendingAuthSdk;
+  }
   window.Fuse={
     root,
     requireAccount:options=>window.FuseExplore.requireAccount(options),
     async client(){
-      if(!window.supabase)throw Error('Sign-in could not load. Please reload.');
+      await loadAuthSdk();
       return window.__fuseClient ||= window.supabase.createClient('https://rgbweaimkcndjznlazho.supabase.co','sb_publishable_S3IEOR8vkWkXEdGtx8fGjw_nH8c4fV3');
     },
     async session(){
@@ -255,7 +279,7 @@
   }
 
   if(currentFile==='earn.html'){const a=document.querySelector('#accountMenu a[href="profile.html"]');if(a)for(const n of a.childNodes)if(n.nodeType===3&&n.textContent.includes('View profile'))n.textContent='View Dashboard ';}
-  if(window.supabase)Fuse.balance().catch(()=>{});
+  Fuse.balance().catch(()=>{});
 
   async function publicSignupGate(){
     const sb=await Fuse.client().catch(()=>null);
