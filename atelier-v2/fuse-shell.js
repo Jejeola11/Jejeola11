@@ -279,7 +279,7 @@
   }
 
   if(currentFile==='earn.html'){const a=document.querySelector('#accountMenu a[href="profile.html"]');if(a)for(const n of a.childNodes)if(n.nodeType===3&&n.textContent.includes('View profile'))n.textContent='View Dashboard ';}
-  Fuse.balance().catch(()=>{});
+  if(currentFile!=='studio.html')Fuse.balance().catch(()=>{});
 
   async function publicSignupGate(){
     const sb=await Fuse.client().catch(()=>null);
