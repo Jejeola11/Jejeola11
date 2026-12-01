@@ -43,7 +43,7 @@
 
   const openOnNextClick = new WeakMap();
 
-  async function download({ url, title, kind, button, recover, onStatus = () => {} }) {
+  async function download({ url, title, kind, button, recover, preferRecovery = false, onStatus = () => {} }) {
     if (button?.disabled) return false;
     const label = button?.querySelector('span') || button;
     const original = label?.textContent || 'Download';
@@ -65,6 +65,13 @@
     const report = (message) => { if (label) label.textContent = message; };
     if (button) button.disabled = true;
     try {
+      if (preferRecovery && recover && !storedAsset(asset)) {
+        report('Preparing download…');
+        try {
+          const recovered = new URL(await recover());
+          if (storedAsset(recovered)) asset = recovered;
+        } catch (_) { /* Try the original image if storage recovery is unavailable. */ }
+      }
       if (storedAsset(asset)) {
         nativeDownload(asset, filename(title, kind, '', asset.href));
       } else {
