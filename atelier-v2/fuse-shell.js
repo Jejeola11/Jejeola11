@@ -1,5 +1,16 @@
 (() => {
   'use strict';
+// Browser fallback for native timeouts on older mobile browsers and webviews.
+if(typeof window.AbortSignal?.timeout!=='function'&&typeof window.AbortController==='function'){
+ const signalType=new window.AbortController().signal.constructor;
+ Object.defineProperty(signalType,'timeout',{configurable:true,writable:true,value(milliseconds){
+  const controller=new window.AbortController();
+  const timer=setTimeout(()=>controller.abort(new DOMException('The request timed out.','TimeoutError')),milliseconds);
+  controller.signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
+  return controller.signal;
+ }});
+}
+
   // Older pages also receive the shared action gate without a page-entry redirect.
   if(!window.FuseExplore){
     let resolve,reject;const ready=new Promise((yes,no)=>{resolve=yes;reject=no});ready.catch(()=>{});
@@ -221,9 +232,26 @@
       const client=await this.client();
       const session=await this.session();
       const remix=path==='remix-generate'||path==='remix-prompt';
-      const response=await fetch('/api/'+path,{method:body?'POST':'GET',...(remix?{credentials:'omit'}:{}),headers:{authorization:'Bearer '+session.access_token,...(remix?{}:{apikey:client.supabaseKey}),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(55000)});
+      const timeoutMessage=path==='paystack-init'
+        ?'Checkout did not open in time. If you already paid, check your credit balance before trying again.'
+        :['generate','remix-generate','wavespeed-run'].includes(path)&&body&&!body.quote
+          ?'Submission could not be confirmed. Check your Library before retrying.'
+          :'The request took too long. Please try again.';
+      const signal=AbortSignal.timeout(body?70000:55000);
+      let response;
+      try{
+      response=await fetch('/api/'+path,{method:body?'POST':'GET',...(remix?{credentials:'omit'}:{}),headers:{authorization:'Bearer '+session.access_token,...(remix?{}:{apikey:client.supabaseKey}),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:signal});
+      }catch(error){
+        if(signal.aborted)throw Error(timeoutMessage);
+        throw error;
+      }
       if(remix&&response.status===431)throw Error('Scene Remix could not send the request because its headers were too large (HTTP 431).');
-      let data;try{data=await response.json()}catch{throw Error('The server did not respond correctly. Please try again.')}
+      if(response.status===504)throw Error(timeoutMessage);
+      let data;
+      try{data=await response.json()}catch{
+        if(signal.aborted)throw Error(timeoutMessage);
+        throw Error('The server did not respond correctly. Please try again.');
+      }
       if(!response.ok)throw Error(data.error||'Request failed.');
       return data;
     },
