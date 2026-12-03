@@ -37,6 +37,8 @@
     return null;
   }
   function select(index){
+    lesson.hidden=false;$("courseWorkbook").hidden=true;
+    $("openWorkbook").classList.remove("active");$("openWorkbook").removeAttribute("aria-current");
     current=index;const module=modules[index];
     $('moduleHeading').textContent=moduleHeadings[index]||module.title;
     $('moduleSummary').textContent=summaries[index]||'';
@@ -52,13 +54,24 @@
     closeDrawer();window.scrollTo({top:0,behavior:'smooth'});
   }
   $('nextModule').onclick=()=>{if(current<modules.length-1)select(current+1)};
+  function showWorkbook(){
+    lesson.hidden=true;
+    player.replaceChildren();
+    $("courseWorkbook").hidden=false;
+    for(const button of $("moduleList").children){button.classList.remove("active");button.removeAttribute("aria-current");}
+    const button=$("openWorkbook");
+    button.classList.add("active");button.setAttribute("aria-current","page");
+    history.replaceState(null,"",location.pathname+"?bonus=workbook");
+    closeDrawer();$("workbookTitle").focus({preventScroll:true});window.scrollTo({top:0,behavior:"smooth"});
+  }
+  $("openWorkbook").onclick=showWorkbook;
   function mountWorkbook(userId){
-    const workbook=$('courseWorkbook');
     const pages=[
       {title:'Your concept and method',fields:[
         ['audience','Who will watch, and what do they want to see?','Modest-fashion shoppers who want to see how a dress moves'],
         ['character','What character will you make?','Name, face reference, and signature detail'],
         ['voice','How will your character sound?','Calm, clear, editorial'],
+        ['track','Which production track will you start with?','Choose one of the 10 tracks, such as short film, product ad or fashion reel.'],
         ['series','What series will you repeat?','One Outfit, Three Angles: full look, walk, fabric detail'],
         ['test','What will you test and measure?','Try three opening shots and compare watch time, saves and comments'],
         ['brand','What type of brand could hire you, and for what?','A modest-fashion boutique could hire me for a 15-second dress reel']
@@ -73,9 +86,9 @@
       ]},
       {title:'Your 30-day calendar',fields:[
         ['week1','Week 1 · Character brief and reference sheet','Choose dates for writing the brief, generating references and choosing the final sheet.'],
-        ['week2','Week 2 · Three edited clips in one series','Choose dates for shot planning, generation and editing.'],
-        ['week3','Week 3 · Published posts and one decision','Choose post dates and an analytics review date. Decide what to test next.'],
-        ['week4','Week 4 · Portfolio sample, offer and three pitches','Choose dates to finish your reel, shortlist three brands and pitch them.'],
+        ['week2','Week 2 · Shot list and first rough cut','Choose dates for shot planning, generation and editing.'],
+        ['week3','Week 3 · Finished project and three launch posts','Choose post dates and an analytics review date. Decide what to test next.'],
+        ['week4','Week 4 · Portfolio sample, offer and five pitches','Choose dates to finish your reel, shortlist five brands and pitch them.'],
         ['buffer','Days 29–30 · Catch up and review','Reserve two dates to finish anything that slipped and note what you learned.']
       ]},
       {title:'Your first session',fields:[
@@ -125,7 +138,7 @@
     next.onclick=()=>{page++;render(true);};
     status.textContent=storageAvailable?'Answers are saved in this browser on this device.':'Saving is unavailable. Copy your answers before closing this page.';
     render(false);
-    workbook.hidden=false;
+
   }
   (async()=>{
     try{
@@ -137,8 +150,10 @@
       if(!modules.length){access.textContent='No course modules are currently available.';return;}
       modules.forEach((module,index)=>{const button=document.createElement('button');button.type='button';const dot=document.createElement('i');dot.setAttribute('aria-hidden','true');const title=document.createElement('span');title.textContent='Module '+module.number+' · '+module.title;button.append(dot,title);button.onclick=()=>select(index);$('moduleList').append(button)});
       mountWorkbook(data.session.user.id);
-      access.hidden=true;lesson.hidden=false;
-      const requested=Number(new URLSearchParams(location.search).get('module'));
+      access.hidden=true;$('courseBonuses').hidden=false;
+      const params=new URLSearchParams(location.search);
+      if(params.get('bonus')==='workbook'){showWorkbook();return;}
+      const requested=Number(params.get('module'));
       select(Number.isInteger(requested)&&requested>=1&&requested<=modules.length?requested-1:0);
     }catch{access.textContent='Could not check course access. Please try again.';}
   })();
