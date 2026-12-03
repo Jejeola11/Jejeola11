@@ -10,6 +10,7 @@ let toastTimer,pollTimer,requestKey,expiryTimer;
 let uploadingProject=false;
 const rewrittenEmails=new Map();
 const rewritingEmails=new Set();
+const markingPitches=new Set();
 let rewriteCost=1;
 const clientViews=['discover','profile','proposals','tracker','prospects','recent'];
 const requestedView=new URL(location.href).searchParams.get('view');
@@ -127,9 +128,19 @@ function renderRecent(){
   const rows=[...state.prospects].sort((a,b)=>Date.parse(b.created_at||b.updated_at||0)-Date.parse(a.created_at||a.updated_at||0)).slice(0,30);
   return `<div class="prospect-grid">${rows.length?rows.map(card).join(''):'<div class="empty"><h2>No prospects yet.</h2><p>Start with Prospect Research to find businesses that fit your offer.</p></div>'}</div>`;
 }
+function initialPitches(p){
+  return (p.conversation_json||[]).filter(message=>message.kind==='initial');
+}
+function pitchSent(p,type){
+  return initialPitches(p).some(message=>type==='email'?message.channel==='email':message.channel!=='email');
+}
+function pitchButton(p,type){
+  const sent=pitchSent(p,type);
+  return `<button type="button" class="chrome-button" data-mark-pitch="${type}" ${sent||markingPitches.has(p.id)?'disabled':''}>${sent?'<span aria-hidden="true">✓</span> SENT':'Mark sent'}</button>`;
+}
 function renderProposals(){
-  const rows=state.prospects.filter(p=>['proposal_sent','deposit_paid','in_delivery','delivered','won'].includes(p.status));
-  return `<div class="section-heading"><h2>My Proposals</h2><small>${rows.length} tracked</small></div><p class="prospects-intro">Prospects you marked as quoted or further along. Open one to review the conversation and next step.</p><div class="prospect-grid">${rows.length?rows.map(card).join(''):'<div class="empty"><h2>No proposals tracked yet.</h2><p>When a prospect is ready for a quote, open their record and update its status in Track.</p></div>'}</div>`;
+  const rows=state.prospects.filter(p=>initialPitches(p).length||p.last_contacted_at||['proposal_sent','deposit_paid','in_delivery','delivered','won'].includes(p.status));
+  return `<div class="section-heading"><h2>My Proposals</h2><small>${rows.length} tracked</small></div><p class="prospects-intro">Your sent pitches and prospects with active or completed proposals.</p><div class="prospect-grid">${rows.length?rows.map(card).join(''):'<div class="empty"><h2>No proposals tracked yet.</h2><p>Mark an email or DM as sent from Your Pitch to see it here.</p></div>'}</div>`;
 }
 function renderTracker(){
   const rows=state.prospects;
@@ -229,7 +240,7 @@ function renderDetail(){
     </section>${verifiedInformation(p)}
     <button type="button" id="openProspectPitch" class="chrome-button full">Send pitch to this brand</button>`;
   if(state.detailTab==='contacts')content=`<section class="evidence-card"><button id="enrichContacts" class="chrome-button">Research missing contacts ↗</button><p>Checks About, Contact and Team pages plus targeted business searches. Your pitches and tracking stay saved.</p>${m.contact_research?`<small>Last checked: ${escape(date(m.contact_research.checked_at))} · ${escape(({verified:'Source-verified details found',incomplete:'Some pages could not be checked',inaccessible:'Website could not be opened',not_publicly_found:'No matching public details found'})[m.contact_research.status]||'Checked')}</small>`:''}</section><section class="evidence-card"><h3>Decision maker</h3><p>${escape(m.person?.name||p.founder_name||'Not found')}${m.person?.role?' · '+escape(m.person.role):''}</p>${m.person?`<details><summary>View role evidence</summary><p class="evidence-quote">“${escape(m.person.quote)}”</p>${source(m.person.source_url,'Role source ↗')}</details>`:''}</section><div class="contact-list">${contacts(p).map((c,i)=>`<section class="contact-item"><b>${escape(c.kind.replaceAll('_',' '))}${c.checked_at?' · source checked':' · recheck before use'}</b><p>${escape(c.value)}</p>${c.quote?`<details><summary>View evidence</summary><p class="evidence-quote">${escape(c.quote)}</p>${source(c.source_url)}</details>`:''}<div class="contact-actions"><button data-copy-contact="${i}">Copy</button>${c.kind==='email'?`<a href="mailto:${escape(c.value)}">Open email ↗</a>`:c.kind==='phone'?`<a href="tel:${escape(c.value.replace(/[^\d+]/g,''))}">Call ↗</a>`:url(c.value)?`<a href="${escape(url(c.value))}" target="_blank" rel="noopener noreferrer">Open ↗</a>`:''}</div>${source(c.source_url)}</section>`).join('')}</div><p class="offer-note">A published phone number is not automatically a WhatsApp contact. Use only the channel the business actually provides.</p>`;
-  if(state.detailTab==='pitch')content=`${m.project?`<section class="evidence-card"><h3>Your relevant proof</h3><p>${escape(m.project.title)} · ${m.project.kind==='client'?'Client work':'Concept work'}</p><p>${escape(m.project_match)}</p>${source(m.project.url,'Open project ↗')}</section>`:''}${`<section class="evidence-card"><h3>Rewrite email</h3><label class="field pitch-field" for="rewriteEmailNotes"><span>What would you like to add?</span><textarea id="rewriteEmailNotes" maxlength="2000" rows="3" placeholder="I made a video for your brand. Here’s the link: …">${escape(rewritten?.notes||'')}</textarea></label><button type="button" id="rewriteEmail" class="chrome-button" ${rewritingEmails.has(p.id)?'disabled':''}>${rewritingEmails.has(p.id)?'Rewriting…':`Rewrite <span aria-hidden="true">✧</span> ${rewriteCost} credit${rewriteCost===1?'':'s'}`}</button></section>`}${field('emailSubject','Email subject',rewritten?.subject||m.subject||'An idea for '+p.brand_name)}<label class="field pitch-field"><span>Email draft</span><textarea id="emailDraft">${escape(rewritten?.email||p.pitch_email||'No email draft is saved for this older prospect.')}</textarea></label><div class="action-row"><button class="chrome-button" data-copy-email>Copy email</button><button class="chrome-button" data-mark-pitch="email">Mark sent</button></div><label class="field pitch-field"><span>Short DM</span><textarea id="dmDraft">${escape(p.pitch_instagram||p.pitch_linkedin||'No DM draft is saved.')}</textarea></label><div class="action-row"><button class="chrome-button" data-copy-dm>Copy DM</button><button class="chrome-button" data-mark-pitch="dm">Mark sent</button></div>${m.first_question?`<section class="evidence-card"><h3>When they reply</h3><p>${escape(m.first_question)}</p></section>`:''}`;
+  if(state.detailTab==='pitch')content=`${m.project?`<section class="evidence-card"><h3>Your relevant proof</h3><p>${escape(m.project.title)} · ${m.project.kind==='client'?'Client work':'Concept work'}</p><p>${escape(m.project_match)}</p>${source(m.project.url,'Open project ↗')}</section>`:''}${`<section class="evidence-card"><h3>Rewrite email</h3><label class="field pitch-field" for="rewriteEmailNotes"><span>What would you like to add?</span><textarea id="rewriteEmailNotes" maxlength="2000" rows="3" placeholder="I made a video for your brand. Here’s the link: …">${escape(rewritten?.notes||'')}</textarea></label><button type="button" id="rewriteEmail" class="chrome-button" ${rewritingEmails.has(p.id)?'disabled':''}>${rewritingEmails.has(p.id)?'Rewriting…':`Rewrite <span aria-hidden="true">✧</span> ${rewriteCost} credit${rewriteCost===1?'':'s'}`}</button></section>`}${field('emailSubject','Email subject',rewritten?.subject||m.subject||'An idea for '+p.brand_name)}<label class="field pitch-field"><span>Email draft</span><textarea id="emailDraft">${escape(rewritten?.email||p.pitch_email||'No email draft is saved for this older prospect.')}</textarea></label><div class="action-row"><button class="chrome-button" data-copy-email>Copy email</button>${pitchButton(p,'email')}</div><label class="field pitch-field"><span>Short DM</span><textarea id="dmDraft">${escape(p.pitch_instagram||p.pitch_linkedin||'No DM draft is saved.')}</textarea></label><div class="action-row"><button class="chrome-button" data-copy-dm>Copy DM</button>${pitchButton(p,'dm')}</div>${m.first_question?`<section class="evidence-card"><h3>When they reply</h3><p>${escape(m.first_question)}</p></section>`:''}`;
   if(state.detailTab==='track'){
     const reminder=state.followups.find(x=>x.prospect_id===p.id&&x.status!=='cancelled');
     const assist=m.reply_assist;
@@ -296,13 +307,35 @@ function renderDetail(){
     try{const r=await api({id:p.id,...body});state.selected=r.prospect;await load();renderDetail();toast('Saved. Review the next step in your workspace.')}catch(e){toast(e.message)}finally{if(button.isConnected){button.disabled=false;button.textContent=label}}
   };
   $('refreshPitch')?.addEventListener('click',e=>operate(e.currentTarget,{action:'refresh-pitch'}));
-  document.querySelectorAll('[data-mark-pitch]').forEach(button=>button.onclick=()=>{
+  document.querySelectorAll('[data-mark-pitch]').forEach(button=>button.onclick=async()=>{
+    if(markingPitches.has(p.id)||pitchSent(state.selected,button.dataset.markPitch))return;
     const email=button.dataset.markPitch==='email';
     const message=$(email?'emailDraft':'dmDraft').value.trim();
     if(!message){toast('Add your sent message first.');return;}
     const channel=email?'email':(['instagram','linkedin','whatsapp'].includes(m.best_channel)?m.best_channel:contacts(p).find(c=>['instagram','linkedin','whatsapp'].includes(c.kind))?.kind||'other');
-    if(confirm('Mark this '+(email?'email':'DM')+' as already sent?')){
-      operate(button,{action:'record-message',kind:'initial',channel,message});
+    const pitchButtons=[...$('prospectContent').querySelectorAll('[data-mark-pitch]')];
+    markingPitches.add(p.id);
+    pitchButtons.forEach(control=>control.disabled=true);
+    button.textContent='Saving…';
+    let updated=p;
+    try{
+      const result=await api({action:'record-message',id:p.id,kind:'initial',channel,message});
+      updated=result.prospect;
+      state.prospects=state.prospects.map(item=>item.id===p.id?updated:item);
+      if(state.selected?.id===p.id)state.selected=updated;
+      render();
+      toast('Pitch marked as sent and saved to My Proposals.');
+    }catch(error){
+      toast(error.message||'Could not mark this pitch as sent. Please retry.');
+    }finally{
+      markingPitches.delete(p.id);
+      if(state.selected?.id===p.id){
+        $('prospectContent').querySelectorAll('[data-mark-pitch]').forEach(control=>{
+          const sent=pitchSent(updated,control.dataset.markPitch);
+          control.disabled=sent;
+          control.innerHTML=sent?'<span aria-hidden="true">✓</span> SENT':'Mark sent';
+        });
+      }
     }
   });
   $('stopFollowups')?.addEventListener('click',e=>operate(e.currentTarget,{action:'stop-followups'}));
