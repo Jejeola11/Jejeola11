@@ -214,6 +214,22 @@ if(typeof window.AbortSignal?.timeout!=='function'&&typeof window.AbortControlle
     }
     return pendingAuthSdk;
   }
+  let authRefresh;
+  let checkedAccessToken;
+  async function currentSession(client){
+    const {data,error}=await client.auth.getSession();
+    if(error)throw error;
+    const session=data.session;
+    if(!session||session.access_token.length<7500||session.access_token===checkedAccessToken)return session;
+    if(!authRefresh){
+      authRefresh=client.auth.refreshSession().then(result=>{
+        if(result.error)throw result.error;
+        checkedAccessToken=result.data.session?.access_token;
+        return result.data.session;
+      }).finally(()=>{authRefresh=null;});
+    }
+    return authRefresh;
+  }
   window.Fuse={
     root,
     requireAccount:options=>window.FuseExplore.requireAccount(options),
@@ -223,10 +239,9 @@ if(typeof window.AbortSignal?.timeout!=='function'&&typeof window.AbortControlle
     },
     async session(){
       const sb=await this.client();
-      const{data,error}=await sb.auth.getSession();
-      if(error)throw error;
-      if(!data.session)throw Error('Sign in to use your personal workspace.');
-      return data.session;
+      const session=await currentSession(sb);
+      if(!session)throw Error('Sign in to use your personal workspace.');
+      return session;
     },
     async api(path,body){
       const client=await this.client();
@@ -237,15 +252,18 @@ if(typeof window.AbortSignal?.timeout!=='function'&&typeof window.AbortControlle
         :['generate','remix-generate','wavespeed-run'].includes(path)&&body&&!body.quote
           ?'Submission could not be confirmed. Check your Library before retrying.'
           :'The request took too long. Please try again.';
-      const signal=AbortSignal.timeout(body?70000:55000);
+      const controller=new AbortController();
+      const signal=controller.signal;
+      const timer=setTimeout(()=>controller.abort(),body?70000:55000);
       let response;
       try{
-      response=await fetch('/api/'+path,{method:body?'POST':'GET',...(remix?{credentials:'omit'}:{}),headers:{authorization:'Bearer '+session.access_token,...(remix?{}:{apikey:client.supabaseKey}),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:signal});
+      response=await fetch('/api/'+path,{method:body?'POST':'GET',credentials:'omit',headers:{authorization:'Bearer '+session.access_token,...(remix?{}:{apikey:client.supabaseKey}),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:signal});
       }catch(error){
         if(signal.aborted)throw Error(timeoutMessage);
         throw error;
       }
-      if(remix&&response.status===431)throw Error('Scene Remix could not send the request because its headers were too large (HTTP 431).');
+      finally{clearTimeout(timer);}
+      if(response.status===431)throw Error('Your sign-in token is too large. Sign out and back in, then retry.');
       if(response.status===504)throw Error(timeoutMessage);
       let data;
       try{data=await response.json()}catch{

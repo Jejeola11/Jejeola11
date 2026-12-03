@@ -244,7 +244,7 @@
     "Zambia",
     "Zimbabwe",
   ];
-  const meta = (s) => s.session?.user?.user_metadata || {};
+  const meta = (s) => ({ ...s.session?.user?.user_metadata, ...s.portfolio?.data });
   const name = (s) =>
     meta(s).client_display_name ||
     meta(s).full_name ||
@@ -358,15 +358,38 @@
     return "<span>View project ↗</span>";
   }
   async function save(s, patch, rerender, toast, onSaved) {
-    const sb = await Fuse.client();
-    const { data, error } = await sb.auth.updateUser({
-      data: { ...meta(s), ...patch },
-    });
-    if (error) throw error;
-    s.session.user = data.user;
+    if (Object.keys(patch).some(key => key.startsWith('client_portfolio_'))) {
+      const { portfolio } = await Fuse.api('client-agent', { action: 'save-portfolio', revision: s.portfolio?.revision || 0, patch });
+      s.portfolio = portfolio;
+    } else {
+      const sb = await Fuse.client();
+      const { data, error } = await sb.auth.updateUser({ data: patch });
+      if (error) throw error;
+      s.session.user = data.user;
+    }
     onSaved?.();
     rerender();
     toast("Profile updated.");
+  }
+  function uploadPortfolioFile(file, publicUrl, token, apiKey, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.min(event.loaded, file.size)); };
+      xhr.open('POST', publicUrl.replace('/storage/v1/object/public/', '/storage/v1/object/'));
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.setRequestHeader('apikey', apiKey);
+      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+      xhr.setRequestHeader('cache-control', 'max-age=3600');
+      xhr.timeout = 10 * 60 * 1000;
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) return resolve();
+        let detail;
+        try { detail = JSON.parse(xhr.responseText)?.message; } catch {}
+        reject(new Error('Upload failed: ' + (detail || 'HTTP ' + xhr.status)));
+      };
+      xhr.onerror = xhr.ontimeout = () => reject(new Error('The upload was interrupted. Tap Save project to retry.'));
+      xhr.send(file);
+    });
   }
   function mount(s, rerender, toast) {
     const projects=portfolioProjects(s);
@@ -507,24 +530,33 @@
         try {
           const media = existing?.media?.length ? [...existing.media] :
             existing?.url && existing.url !== existing.website ? [{ url: existing.url, name: existing.title }] : [];
-          for (const file of files) {
-            if (!uploadedFiles.has(file)) {
-              button.textContent = 'Uploading…';
-              status.textContent = 'Uploading ' + file.name + '. Keep this page open.';
-              const sb = await Fuse.client();
-              const bucket = sb.storage.from('avatars');
-              const extension = file.name.split('.').pop()?.toLowerCase();
-              const key = s.session.user.id + '/client-portfolio/' + crypto.randomUUID() +
-                (extension && /^[a-z0-9]{1,10}$/.test(extension) ? '.' + extension : '');
-              const result = await bucket.upload(key, file, {
-                contentType: file.type || 'application/octet-stream',
-                upsert: false
+          const pending = files.filter(file => !uploadedFiles.has(file));
+          if (pending.length) {
+            button.textContent = 'Uploading…';
+            status.textContent = 'Preparing uploads…';
+            const sb = await Fuse.client();
+            const session = await Fuse.session();
+            const bucket = sb.storage.from('avatars');
+            const total = pending.reduce((sum, file) => sum + file.size, 0);
+            const transferred = new Map();
+            const upload = async file => {
+              const extension = file.name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toLowerCase();
+              const key = session.user.id + '/client-portfolio/' + crypto.randomUUID() + (extension ? '.' + extension : '');
+              const url = bucket.getPublicUrl(key).data.publicUrl;
+              await uploadPortfolioFile(file, url, session.access_token, sb.supabaseKey, loaded => {
+                transferred.set(file, loaded);
+                const bytes = [...transferred.values()].reduce((sum, value) => sum + value, 0);
+                status.textContent = 'Uploading media… ' + Math.min(99, Math.floor(bytes / total * 100) || 0) + '%';
               });
-              if (result.error) throw new Error('Upload failed: ' + result.error.message);
-              uploadedFiles.set(file, { url: bucket.getPublicUrl(key).data.publicUrl, name: file.name, type: file.type });
+              uploadedFiles.set(file, { url, name: file.name, type: file.type });
+            };
+            for (let i = 0; i < pending.length; i += 2) {
+              const batch = await Promise.allSettled(pending.slice(i, i + 2).map(upload));
+              const failed = batch.find(result => result.status === 'rejected');
+              if (failed) throw failed.reason;
             }
-            media.push(uploadedFiles.get(file));
           }
+          media.push(...files.map(file => uploadedFiles.get(file)));
           button.textContent = 'Saving project…';
           status.textContent = 'Saving the project to your profile.';
           const project = { title, role, description, website, url: media[0]?.url || website, media };

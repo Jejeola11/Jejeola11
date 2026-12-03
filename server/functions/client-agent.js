@@ -2,6 +2,7 @@
 const {admin,getUser,json}=require('./_supabase');
 const agent=require('./_client-agent-v2');
 const conversation=require('./_client-agent-conversation');
+const {keys:portfolioKeys,loadPortfolio}=require('./_client-portfolio');
 const uuid=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v||'');
 const REWRITE_COST=1;
 const statuses=new Set(['new','asked','replied','sample_ready','sample_sent','proposal_sent','deposit_paid','in_delivery','delivered','won','lost']);
@@ -9,7 +10,7 @@ function response(code,data){const r=json(code,data);r.headers['Cache-Control']=
 exports.handler=async event=>{
   if(event.httpMethod!=='POST')return response(405,{error:'Method not allowed'});
   const user=await getUser(event);if(!user)return response(401,{error:'Please sign in to open your Client Agent.'});
-  let body;try{if((event.body||'').length>70000)return response(413,{error:'Please shorten your assignments.'});body=JSON.parse(event.body||'{}')}catch{return response(400,{error:'Invalid request'})}
+  let body;try{if((event.body||'').length>1000000)return response(413,{error:'This request is too large.'});body=JSON.parse(event.body||'{}');if(!body||typeof body!=='object')return response(400,{error:'Invalid request'});if(body.action!=='save-portfolio'&&(event.body||'').length>70000)return response(413,{error:'Please shorten your assignments.'})}catch{return response(400,{error:'Invalid request'})}
   const db=admin();
   try{
     const [account,grants]=await Promise.all([db.from('profiles').select('is_admin').eq('id',user.id).maybeSingle(),db.from('module_unlocks').select('module_key').eq('user_id',user.id)]);
@@ -21,14 +22,31 @@ exports.handler=async event=>{
       return response(403,{error:'Unlock Money Engine or the 14-Day Challenge to use the Client Agent.',code:'AGENT_COURSE_REQUIRED'});
     }
     if(body.action==='load'){
-      const [profile,prospects,jobs,balance,followups]=await Promise.all([
+      const [profile,prospects,jobs,balance,followups,portfolio]=await Promise.all([
         db.from('client_agent_profiles').select('*').eq('user_id',user.id).maybeSingle(),
         db.from('client_prospects').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(300),
         db.from('client_agent_jobs').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(5),
         db.from('profiles').select('credits').eq('id',user.id).single(),
-        db.from('client_agent_followups').select('id,prospect_id,due_at,status,draft,sent_at,last_error').eq('user_id',user.id).order('created_at',{ascending:false}).limit(300)
+        db.from('client_agent_followups').select('id,prospect_id,due_at,status,draft,sent_at,last_error').eq('user_id',user.id).order('created_at',{ascending:false}).limit(300),
+        loadPortfolio(db,user)
       ]);for(const r of [profile,prospects,jobs,balance,followups])if(r.error)throw r.error;
-      return response(200,{followups:followups.data||[],profile:profile.data?.profile_json||null,prospects:prospects.data||[],jobs:(jobs.data||[]).map(agent.publicJob),credits:balance.data.credits,research_cost:18,rewrite_cost:REWRITE_COST});
+      return response(200,{portfolio,followups:followups.data||[],profile:profile.data?.profile_json||null,prospects:prospects.data||[],jobs:(jobs.data||[]).map(agent.publicJob),credits:balance.data.credits,research_cost:18,rewrite_cost:REWRITE_COST});
+    }
+    if(body.action==='save-portfolio'){
+      const { revision, patch }=body;
+      if(!Number.isSafeInteger(revision)||revision<0||!patch||typeof patch!=='object'||Object.keys(patch).length!==1)return response(400,{error:'Invalid portfolio update.'});
+      const [key]=Object.keys(patch);
+      const value=patch[key];
+      if(!portfolioKeys.includes(key)||(key==='client_portfolio_overrides'?!value||Array.isArray(value)||typeof value!=='object':!Array.isArray(value)))return response(400,{error:'Invalid portfolio update.'});
+      const current=await loadPortfolio(db,user);
+      if(current.revision!==revision)return response(409,{error:'Your portfolio changed in another tab. Reopen this page before editing it.'});
+      const portfolio={...current.data,...patch};
+      const saved=revision>0
+        ?await db.from('client_portfolios').update({data:portfolio,revision:revision+1}).eq('user_id',user.id).eq('revision',revision).select('data,revision').maybeSingle()
+        :await db.from('client_portfolios').upsert({user_id:user.id,data:portfolio,revision:1},{onConflict:'user_id',ignoreDuplicates:true}).select('data,revision').maybeSingle();
+      if(saved.error&&saved.error.code!=='23505')throw saved.error;
+      if(!saved.data)return response(409,{error:'Your portfolio changed in another tab. Reopen this page before editing it.'});
+      return response(200,{portfolio:saved.data});
     }
     if(body.action==='organize'){
       if(!agent.clean(body.day1)&&!agent.clean(body.day2))return response(400,{error:'Paste some notes about your skills or service offer first.'});
@@ -64,7 +82,7 @@ exports.handler=async event=>{
       const market=Array.isArray(markets)&&markets.length?markets.map(x=>agent.clean(x,100)).filter(Boolean).join(', '):agent.clean(body.market,2000)||p.market;
       p.search_query=agent.clean(body.query,160);
       p.search_instructions=agent.clean(body.instructions,1000);
-      const metadata=user.user_metadata||{};
+      const metadata={...user.user_metadata,...(await loadPortfolio(db,user)).data};
       p.client_profile={
         name:agent.clean(metadata.client_display_name||metadata.full_name||metadata.name,160),
         title:agent.clean(metadata.client_title,300),

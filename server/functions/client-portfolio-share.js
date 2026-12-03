@@ -1,6 +1,7 @@
 'use strict';
 const {createHash}=require('node:crypto');
 const {admin,getUser,json}=require('./_supabase');
+const {loadPortfolio}=require('./_client-portfolio');
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 function safeUrl(value){
   try{const u=new URL(value);if(['https:','http:'].includes(u.protocol)&&!u.username&&!u.password)return u.href;}catch{}
@@ -18,7 +19,7 @@ const fingerprint=p=>createHash('sha256').update(JSON.stringify(p)).digest('hex'
 async function projects(db,user){
   const {data,error}=await db.from('client_agent_profiles').select('profile_json').eq('user_id',user.id).maybeSingle();
   if(error)throw error;
-  const m=user.user_metadata||{};
+  const {data:m}=await loadPortfolio(db,user);
   const base=(data?.profile_json?.projects||[]).map((p,index)=>({p:{...p,...(m.client_portfolio_overrides||{})[index]},index,source:'base'}))
     .filter(x=>!(m.client_portfolio_hidden||[]).includes(x.index));
   const added=(m.client_portfolio_projects||[]).map((p,index)=>({p,index,source:'added'}));
