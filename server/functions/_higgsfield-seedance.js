@@ -35,14 +35,12 @@ function magiModels(){
    duration:{type:'integer',minimum:4,maximum:30,default:5},
    resolution:{type:'string',enum:['1080p'],default:'1080p'},
    aspect_ratio:{type:'string',enum:ratios,default:'16:9'},
-   generate_audio:{type:'boolean',default:true},
-   seed:{type:'integer',minimum:0,maximum:4294967295}
+   generate_audio:{type:'boolean',default:true}
   };
   const required=[];
   if(mode==='text-to-video')required.push('prompt');
   if(mode==='image-to-video'){
    properties.image_url=media();
-   properties.end_image_url=media();
    required.push('image_url');
   }
   if(mode==='reference-to-video'){
@@ -51,7 +49,7 @@ function magiModels(){
    properties.audio_urls=media(true,5);
   }
   return {model_id:MAGI_PREFIX+mode,name:'MAGI-2 · '+mode.replaceAll('-',' '),type:mode,
-   description:'1080p video with optional audio, powered by Higgsfield.',provider:'higgsfield',
+   description:'1080p video with optional audio, powered by WaveSpeed.',provider:'higgsfield',
    api_schema:{api_schemas:[{type:'model_run',request_schema:{type:'object',additionalProperties:false,properties,required}}]}};
  });
 }
@@ -87,6 +85,7 @@ async function quote(m,raw,{validate=true,userId}={}){
  // Compatibility aliases from previous WaveSpeed selections.
  for(const [a,b] of [['image','image_url'],['last_image','end_image_url'],['reference_images','image_urls'],['reference_videos','video_urls'],['reference_audios','audio_urls'],['video','video_url']]){if(a in input){if(input[b]===undefined)input[b]=input[a];delete input[a];}}
  if(input.prompt==='')delete input.prompt;
+ if(m.model_id.startsWith(MAGI_PREFIX))delete input.seed;
  const spec=validate?schema:{...schema,required:[]};const ajv=new Ajv({strict:false,allErrors:true,useDefaults:true,validateFormats:false});if(!ajv.validate(spec,input))throw Error('Check Seedance settings: '+ajv.errorsText(ajv.errors));
  const op=m.model_id.split('/').pop(),videoUrls=[...(input.video_url?[input.video_url]:[]),...(input.video_urls||[])];
  const imageUrls=[...(input.image_url?[input.image_url]:[]),...(input.end_image_url?[input.end_image_url]:[]),...(input.image_urls||[])];
@@ -141,5 +140,42 @@ async function submit(model,input){let r;try{r=await fetch(BASE+'/'+model,{metho
  if(typeof out.request_id!=='string'||!/^[a-zA-Z0-9-]{8,100}$/.test(out.request_id)){const e=Error('Seedance submission is being checked. Do not submit it again.');e.uncertain=true;throw e;}return out.request_id;
 }
 async function poll(id){if(!/^[a-zA-Z0-9-]{8,100}$/.test(id))throw Error('Invalid Seedance task.');const r=await fetch(BASE+'/requests/'+id+'/status',{headers:headers(),signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Seedance status is temporarily unavailable.');const out=await r.json();if(out.status==='completed'){let url=out.video?.url;if(!url||!url.startsWith('https://'))throw Error('Seedance output is not available yet.');return {status:'completed',url};}if(['failed','nsfw','canceled'].includes(out.status))return {status:'failed',error:out.status==='nsfw'?'Seedance could not generate this content.':'Seedance generation did not complete.'};return {status:'processing'};}
-module.exports={magiCredits,models,magiModels,MAGI_PREFIX,find,quote,submit,poll,key,inspect};
+const waveKey=()=>require('./_wavespeed-catalogue').apiKey()?.trim();
+const waveBase='https://api.wavespeed.ai/api/v3/';
+async function submitMagi(model,input){
+ const payload={prompt:input.prompt||'',duration:input.duration,aspect_ratio:input.aspect_ratio,generate_audio:input.generate_audio};
+ if(input.image_url)payload.image=input.image_url;
+ for(const [source,target] of [['image_urls','images'],['video_urls','videos'],['audio_urls','audios']]){
+  if(input[source]?.length)payload[target]=input[source];
+ }
+ let response;
+ try{
+  response=await fetch(waveBase+'sand-ai/magi-2/'+model.slice(MAGI_PREFIX.length),{
+   method:'POST',headers:{Authorization:'Bearer '+waveKey(),'Content-Type':'application/json'},
+   body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)
+  });
+ }catch{
+  const error=Error('WaveSpeed did not confirm the MAGI-2 submission. Check the job before retrying.');
+  error.uncertain=true;throw error;
+ }
+ const result=await response.json().catch(()=>null);
+ const id=result?.data?.id;
+ if(response.ok&&typeof id==='string'&&id)return id;
+ const error=Error('WaveSpeed did not accept the MAGI-2 request (HTTP '+response.status+').');
+ error.uncertain=response.ok||response.status>=500;throw error;
+}
+async function pollMagi(id){
+ const response=await fetch(waveBase+'predictions/'+encodeURIComponent(id)+'/result',{
+  headers:{Authorization:'Bearer '+waveKey()},signal:AbortSignal.timeout(12000)
+ });
+ if(!response.ok)throw Error('WaveSpeed status is unavailable.');
+ const {data}=await response.json();
+ if(data?.status==='completed'){
+  const url=data.outputs?.find(value=>typeof value==='string'&&value.startsWith('https://'));
+  if(url)return {status:'completed',url};
+ }
+ if(['failed','canceled','cancelled','timeout','deleted'].includes(data?.status))return {status:'failed',error:'WaveSpeed MAGI-2 generation did not complete.'};
+ return {status:'processing'};
+}
+module.exports={waveKey,submitMagi,pollMagi,magiCredits,models,magiModels,MAGI_PREFIX,find,quote,submit,poll,key,inspect};
 

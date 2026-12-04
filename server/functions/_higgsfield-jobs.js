@@ -12,7 +12,8 @@ async function run(event,provided,authenticatedUser){
  let body;try{body=provided||JSON.parse(event.body||'{}');if((event.body||'').length>262144)throw Error()}catch{return json(400,{error:'Invalid Seedance request.'});}
  try{
   const m=hf.find(body.model);if(!m)return json(400,{error:'Choose a supported Higgsfield Seedance model.'});
-  if(!hf.key())return json(503,{error:'Seedance connection is not configured.'});
+  const magi=m.model_id.startsWith(hf.MAGI_PREFIX);
+  if(!(magi?hf.waveKey():hf.key()))return json(503,{error:magi?'WaveSpeed MAGI-2 is not configured.':'Seedance connection is not configured.'});
   const remix=m.model_id.startsWith('higgsfield/genjutsu');
   const priced=await hf.quote(m,body.inputs,{validate:body.quote!==true,userId:user.id});
   if(body.quote===true)return json(200,{credits:priced.credits,model:m.model_id,provider:'higgsfield'});
@@ -20,7 +21,7 @@ async function run(event,provided,authenticatedUser){
   const nonce=body.client_request_id||randomUUID();if(!/^[a-zA-Z0-9-]{8,80}$/.test(nonce))return json(400,{error:'Invalid generation reference.'});
   // Persist a user-scoped submission before spending or calling the provider.
   const request_id='hf:'+user.id+':'+nonce,db=admin();
-  let job={request_id,user_id:user.id,kind:'video',model:m.model_id,prompt:String(priced.inputs.prompt||''),aspect:priced.inputs.aspect_ratio||'16:9',credits:0,status:'processing',meta:{provider:'higgsfield',submitting:true,provider_usd_quote:priced.provider_usd,pricing_source:priced.pricing_source||'wavespeed',pricing_version:priced.pricing_version,wavespeed_usd:priced.wavespeed_usd}};
+  let job={request_id,user_id:user.id,kind:'video',model:m.model_id,prompt:String(priced.inputs.prompt||''),aspect:priced.inputs.aspect_ratio||'16:9',credits:0,status:'processing',meta:{provider:'higgsfield',...(magi?{renderProvider:'wavespeed'}:{}),submitting:true,provider_usd_quote:priced.provider_usd,pricing_source:priced.pricing_source||'wavespeed',pricing_version:priced.pricing_version,wavespeed_usd:priced.wavespeed_usd}};
   const saved=await db.from('jobs').insert(job);
   if(saved.error){if(saved.error.code==='23505'){const prior=await db.from('jobs').select('*').eq('request_id',request_id).eq('user_id',user.id).maybeSingle();if(prior.data)return json(200,{request_id,charged:prior.data.credits,provider:'higgsfield'});}throw Error('Could not save this generation. No request was sent.');}
   const spend=await db.rpc('higgsfield_reserve_job',{p_request_id:request_id,p_user_id:user.id,p_credits:priced.credits});
@@ -31,7 +32,7 @@ async function run(event,provided,authenticatedUser){
   if(current.error||!current.data)return json(200,{request_id,charged:priced.credits,warning:'Your reservation is saved. Support is checking its status.'});
   job=current.data;
   try{
-   const providerId=await hf.submit(m.model_id,priced.inputs);
+   const providerId=await (magi?hf.submitMagi: hf.submit)(m.model_id,priced.inputs);
    const result=await db.from('jobs').update({meta:{...job.meta,submitting:false,higgsfield_request_id:providerId}}).eq('request_id',request_id);
    if(result.error){console.error('[higgsfield persistence]',request_id,providerId);return json(200,{request_id,charged:priced.credits,warning:'Your generation was submitted. Support is checking its saved status.'});}
    return json(200,{request_id,charged:priced.credits,credits:spend.data,provider:'higgsfield'});
@@ -46,7 +47,7 @@ async function run(event,provided,authenticatedUser){
 async function status(db,user,job){
  if(job.status==='generating')return json(200,{status:'processing'});
  if(!job.meta?.higgsfield_request_id)return json(200,{status:'processing',message:job.meta?.submission_unknown?'Submission is being checked. Do not resubmit.':'Submitting to Higgsfield…'});
- let result;try{result=await hf.poll(job.meta.higgsfield_request_id);}catch{return json(200,{status:'processing'});}
+ let result;try{result=await (job.meta.renderProvider==='wavespeed'?hf.pollMagi:hf.poll)(job.meta.higgsfield_request_id);}catch{return json(200,{status:'processing'});}
  if(result.status==='failed'){const returned=await refund(db,job,result.error);return json(200,{status:'failed',error:result.error+(returned?' Your Fuse credits have been returned.':' Please contact support about your credit return.')});}
  if(result.status!=='completed')return json(200,{status:'processing'});
  const claim=await db.from('jobs').update({status:'generating'}).eq('request_id',job.request_id).eq('status','processing').select().maybeSingle();
