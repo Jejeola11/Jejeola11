@@ -99,6 +99,11 @@ body[data-page=create] .fuse-credit-notice{display:none!important}
 #modelOpen>[aria-hidden]{display:grid;place-items:center;flex:none}
 #modelOpen>[aria-hidden] svg{display:block;width:17px;height:17px}
 
-/* Keep a stable editor size as the mobile keyboard opens and closes. */
+/* Older browsers retain a scrollable editor. */
 .create-composer #createPrompt{height:11rem;min-height:9rem;max-height:24rem;resize:vertical;overflow-y:auto;scroll-margin-block:16px;scrollbar-width:thin}
 .sent-prompt-body{max-height:clamp(16rem,55svh,30rem);overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;scrollbar-width:thin}
+
+/* Let the page handle swipes over long drafts instead of nesting a text scroller. */
+@supports (field-sizing: content){
+ .create-composer #createPrompt{field-sizing:content;height:auto;min-height:11rem;max-height:none;overflow:hidden;resize:none;overflow-wrap:anywhere}
+}
