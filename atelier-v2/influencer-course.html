@@ -8,19 +8,21 @@
   <link rel="stylesheet" href="influencer-course.css?v=4">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
   <script src="fuse-shell.js?v=explore-actions-1" defer></script>
-  <script src="influencer-course.js?v=workbook-bonus-2" defer></script>
+  <script src="influencer-course.js?v=workbook-bonus-3" defer></script>
   <style>
-    .workbook{margin-top:18px;padding:clamp(16px,4vw,28px);background:linear-gradient(145deg,#103333,#061415);border:1px solid #41615e;border-radius:18px;color:#fafdf8}
+    .workbook{margin-top:18px;padding:clamp(16px,4vw,28px);background:linear-gradient(150deg,#02090b,#061b1d 52%,#0b2b2c);border:1px solid #41615e;border-radius:18px;color:#fafdf8}
     .workbook[hidden],.workbook [hidden]{display:none}
     .bonus-heading{margin:24px 0 8px;font-size:1rem;font-weight:800;color:#dfff4e;background:linear-gradient(130deg,#ffe66a,#dfff4e,#eeffe0);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
     .workbook h1{margin:5px 0 8px}.workbook p{line-height:1.5}
     .workbook-kicker{margin:0;color:#deff78;font-size:.8rem;font-weight:700}
     .workbook h3{margin-top:24px;color:#ecffc4}
-    .workbook label{display:block;margin:14px 0;font-weight:600;line-height:1.45}
-    .workbook textarea{display:block;box-sizing:border-box;width:100%;margin-top:6px;min-height:6rem;padding:11px;background:#07191a;color:#fff;border:1px solid #708985;border-radius:9px;font:inherit;font-weight:400;font-size:1rem;resize:vertical}
+    #workbookFields{display:grid;gap:20px;margin:20px 0}
+    .workbook label{display:grid;gap:8px;min-width:0;font-weight:700;line-height:1.4}
+    .workbook-question{color:#e8ffae;background:linear-gradient(115deg,#fff7b0,#dbff69,#f4ffed);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .workbook textarea{display:block;box-sizing:border-box;width:100%;min-height:7rem;padding:13px;background:linear-gradient(135deg,#02090b,#0b2829) padding-box,linear-gradient(135deg,#f4f8fb,#7e949d 36%,#e1edf1 70%,#8ba2aa) border-box;color:#fff;border:1px solid transparent;border-radius:12px;font:inherit;font-weight:400;font-size:1rem;resize:vertical}
     .workbook textarea::placeholder{color:#b4c8c5}
     .workbook textarea:focus-visible,.workbook button:focus-visible{outline:2px solid #deff78;outline-offset:2px}
-    .workbook-nav{display:flex;gap:8px;flex-wrap:wrap}
+    .workbook-nav{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between}
     .workbook-nav button{background:linear-gradient(130deg,#ffe66a,#dfff4e,#eeffe0);color:#061616;border:0;border-radius:9px;padding:10px 14px;min-height:44px;font-weight:700;cursor:pointer}
     .workbook-status{color:#c6d9d6;font-size:.85rem}
   </style>
@@ -41,12 +43,12 @@
     <section id="courseWorkbook" class="workbook" aria-labelledby="workbookTitle" hidden>
         <p class="workbook-kicker">COURSE BONUS</p>
         <h1 id="workbookTitle" class="module-heading" tabindex="-1">30-Day AI Influencer Workbook</h1>
-        <p>Plan your character, first project, publishing schedule and brand outreach in four pages.</p>
+        <p>Start with three questions. Come back to plan your budget, schedule, and launch as you work through the course.</p>
         <h3 id="workbookStep" tabindex="-1"></h3>
         <div id="workbookFields"></div>
         <p id="workbookStatus" class="workbook-status" role="status"></p>
         <div class="workbook-nav"><button id="workbookPrevious" type="button" hidden>Previous page</button><button id="workbookNext" type="button">Next page</button></div>
-        <p id="workbookReady" hidden>Before you continue, check that your plan is filled in, your accounts are open, your reference is saved and your first session is booked.</p>
+        <p id="workbookReady" hidden>Use this page when your first project is ready to publish or pitch.</p>
     </section>
   </main>
   <button id="drawerBackdrop" class="drawer-backdrop" type="button" aria-label="Close modules" hidden></button>

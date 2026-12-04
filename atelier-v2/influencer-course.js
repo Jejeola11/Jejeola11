@@ -67,35 +67,31 @@
   $("openWorkbook").onclick=showWorkbook;
   function mountWorkbook(userId){
     const pages=[
-      {title:'Your concept and method',fields:[
-        ['audience','Who will watch, and what do they want to see?','Modest-fashion shoppers who want to see how a dress moves'],
-        ['character','What character will you make?','Name, face reference, and signature detail'],
-        ['voice','How will your character sound?','Calm, clear, editorial'],
-        ['track','Which production track will you start with?','Choose one of the 10 tracks, such as short film, product ad or fashion reel.'],
-        ['series','What series will you repeat?','One Outfit, Three Angles: full look, walk, fabric detail'],
-        ['test','What will you test and measure?','Try three opening shots and compare watch time, saves and comments'],
-        ['brand','What type of brand could hire you, and for what?','A modest-fashion boutique could hire me for a 15-second dress reel']
+      {title:"Start here",fields:[
+        ["track","What do you want to make first?","A 20-second reel showing how a modest dress moves."],
+        ["character","Who or what needs to look the same in every shot?","My character’s face, scarf wrap, and the dress details."],
+        ["firstSession","When will you start, and what will you finish in that session?","Saturday at 4 p.m. I’ll finish my character sheet and choose three shots."]
       ]},
-      {title:'Your tools and budget',fields:[
-        ['tools','What tools will you use, and which accounts do you need to open?','Fuse Atelier, your editor, TikTok. Mark each as ready or to open.'],
-        ['shots','What shots will you plan before you generate?','Full outfit, walking shot, fabric detail'],
-        ['credits','What’s your credit cap for the first session?','Example: 10 credits. Check the cost before each generation.'],
-        ['cash','What’s your extra cash spending cap?','Example: ₦0'],
-        ['retries','What’s your retry limit?','Example: one retry for the test shot'],
-        ['fallback','What will you do when you reach the cap?','Test the sequence in my editor with the stills I already have']
+      {title:"Tools and budget",fields:[
+        ["tools","Which tools and accounts do you need?","Fuse Atelier and my phone editor."],
+        ["shots","What are your first three shots?","Full outfit, walking shot, and sleeve detail."],
+        ["credits","What’s your credit limit?","Example: 10 credits. Check the cost before each generation."],
+        ["cash","What’s your extra spending limit, if any?","Example: ₦0."],
+        ["fallback","If a shot fails, what will you simplify before generating it again?","Shorten the movement or test the edit with still images first."]
       ]},
-      {title:'Your 30-day calendar',fields:[
-        ['week1','Week 1 · Character brief and reference sheet','Choose dates for writing the brief, generating references and choosing the final sheet.'],
-        ['week2','Week 2 · Shot list and first rough cut','Choose dates for shot planning, generation and editing.'],
-        ['week3','Week 3 · Finished project and three launch posts','Choose post dates and an analytics review date. Decide what to test next.'],
-        ['week4','Week 4 · Portfolio sample, offer and five pitches','Choose dates to finish your reel, shortlist five brands and pitch them.'],
-        ['buffer','Days 29–30 · Catch up and review','Reserve two dates to finish anything that slipped and note what you learned.']
+      {title:"Your 30-day calendar",fields:[
+        ["week1","Week 1 · What will you finish for your character?","Finish the character brief and approve one reference sheet."],
+        ["week2","Week 2 · What will you finish for your rough cut?","Plan the shots and assemble one rough edit."],
+        ["week3","Week 3 · What will you finish for your launch?","Finish the video and prepare three posts."],
+        ["week4","Week 4 · What will you finish for your portfolio and outreach?","Create one portfolio entry and prepare five tailored pitches."]
       ]},
-      {title:'Your first session',fields:[
-        ['accounts','Which tool accounts are open and ready?','Check Fuse Atelier, your editor if needed, and TikTok.'],
-        ['reference','Where did you save your visual reference, and why did you choose it?','Name the file or folder and what it helps you plan.'],
-        ['session','When will you sit down for your first session?','Include the date, time and duration.'],
-        ['task','What will you finish in that session?','Example: write my character brief and choose my reference.']
+      {title:"Publish and pitch",fields:[
+        ["audience","Who is your first post for?","Modest-fashion shoppers who want styling ideas."],
+        ["series","What format would you turn into a series?","One outfit, three angles."],
+        ["publish","When will you publish and review your results?","Post Tuesday. Review on Sunday."],
+        ["test","What will you compare before planning your next post?","Compare watch time and saves for two different opening shots."],
+        ["brand","Which brand could use this work, and what would you offer?","A modest-fashion boutique could use a 15-second dress reel."],
+        ["pitch","When will you send your first pitch?","Friday afternoon, after I add the sample to my portfolio."]
       ]}
     ];
     const key='fuse.influencer.workbook.v1:'+userId;
@@ -109,12 +105,15 @@
       fields.replaceChildren();
       for(const [name,title,hint] of step.fields){
         const label=document.createElement('label');
-        label.textContent=title;
+        const question=document.createElement("span");
+        question.className="workbook-question";
+        question.textContent=title;
+        label.append(question);
         const input=document.createElement('textarea');
         input.rows=2;
         input.maxLength=2000;
         input.placeholder=hint;
-        input.value=saved[name]||'';
+        input.value=saved[name]??(name==='firstSession'?[saved.session,saved.task].filter(Boolean).join('\n'):'');
         input.addEventListener('input',()=>{
           saved[name]=input.value;
           try{
