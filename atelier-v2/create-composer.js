@@ -127,6 +127,16 @@ function renderCreditNotice(){
  if(Number.isFinite(state.quote))$('createSend').disabled=state.busy||!!state.uploading||!state.historyReady||low;
 }
 async function refreshBalance(){try{if(!await FuseExplore.session()){state.balance=null;renderCreditNotice();return;}const value=Number(await Fuse.balance());if(Number.isFinite(value)){state.balance=value;renderCreditNotice()}}catch{}}
+async function studioSession(client){
+ client ||= await Fuse.client();
+ const read=async()=>{const {data,error}=await client.auth.getSession();if(error)throw error;return data?.session||null;};
+ try{return await read();}
+ catch(error){
+  if(error.name!=='AuthRetryableFetchError'&&!(error instanceof TypeError))throw error;
+  await new Promise(resolve=>setTimeout(resolve,300));
+  return read();
+ }
+}
 let quoteTimer;
 const quoteRequests=new Map();
 function applyQuote(credits){state.unitQuote=credits;const total=credits*(isVideo(state.model)?1:state.batchSize);state.quote=total;state.lastConfirmedQuote=total;$('createSend').textContent='✦ '+total;$('createSend').disabled=state.busy||!!state.uploading||!state.historyReady;$('settingsCost').textContent=total+' credits';$('settingsDone').textContent='Apply ✦ '+total;note('');renderCreditNotice()}
@@ -144,7 +154,7 @@ function refreshQuote(){resolveAutoModel();clearTimeout(quoteTimer);state.quote=
  const durationPrice=state.model.durationCredits?.[Number(state.settings.duration??props().duration?.default)];
  if(Number.isSafeInteger(durationPrice)){applyQuote(durationPrice);return;}
  if(state.uploading)return;
- quoteTimer=setTimeout(async()=>{try{if(!await FuseExplore.session()){if(version!==state.quoteVersion)return;$('createSend').textContent='Generate';$('createSend').disabled=state.busy||!!state.uploading||!$('createPrompt').value.trim();$('settingsCost').textContent='Verified credit cost after sign-in';$('settingsDone').textContent='Apply';note('Explore models and prepare your prompt. Sign in when you are ready to generate.');return;}if(version!==state.quoteVersion)return;
+ quoteTimer=setTimeout(async()=>{try{if(!await studioSession()){if(version!==state.quoteVersion)return;$('createSend').textContent='Generate';$('createSend').disabled=state.busy||!!state.uploading||!$('createPrompt').value.trim();$('settingsCost').textContent='Verified credit cost after sign-in';$('settingsDone').textContent='Apply';note('Explore models and prepare your prompt. Sign in when you are ready to generate.');return;}if(version!==state.quoteVersion)return;
  if(chosen().some(asset=>asset.file&&!asset.url)){
   $('createSend').textContent='Check price';
   $('createSend').disabled=state.busy;
@@ -189,13 +199,42 @@ function renderMediaPanel(){let root=$('composerMedia');if(!root){root=document.
  const strip=document.createElement('div');strip.className='reference-preview-strip';for(const a of chosen().filter(a=>['image_urls','video_urls','audio_urls'].some(key=>(state.assetBindings[key]||[]).includes(a.id)))){const item=document.createElement('div');item.className='composer-file';item.append(thumbnail(a));const label=document.createElement('small');label.className='reference-order';label.textContent='@'+a.kind+' '+(chosen().filter(x=>x.kind===a.kind).findIndex(x=>x.id===a.id)+1);item.append(label);const rm=document.createElement('button');rm.type='button';rm.textContent='×';rm.setAttribute('aria-label','Remove '+a.name);rm.onclick=()=>{removeAsset(a.id);renderMediaPanel();renderAssets();refreshQuote()};item.append(rm);strip.append(item);}root.append(strip);}}
 }
 function hfInputs(urls,validate){const out={...state.settings};if(props().prompt&&$('createPrompt').value.trim())out.prompt=referencePrompt($('createPrompt').value.trim(),validate);for(const [key,p] of Object.entries(props())){if(!isMedia(key,p))continue;const selected=boundAssets(key),value=a=>urls.find(u=>u.id===a.id)?.url||a.url||'https://example.com/reference';if(selected.length)out[key]=p.type==='array'?selected.map(value):value(selected[0]);if(validate&&(schema().required||[]).includes(key)&&!selected.length)throw Error('Add '+(key==='image_url'?'a start frame':'the source video')+' first.');}return out;}
-async function loadAccountUploads(){try{const sb=await Fuse.client(),session=await Fuse.session(),folder=session.user.id+'/create-assets';let offset=0;while(true){const {data,error}=await sb.storage.from('avatars').list(folder,{limit:1000,offset,sortBy:{column:'created_at',order:'desc'}});if(error)throw error;for(const row of data||[]){if(!row.id)continue;const url=sb.storage.from('avatars').getPublicUrl(folder+'/'+row.name).data.publicUrl;if(state.assets.some(a=>a.url===url))continue;const mime=row.metadata?.mimetype||'',kind=/^(image|video|audio)\//.test(mime)?mime.split('/')[0]:/\.(png|jpe?g|webp|gif|avif)$/i.test(row.name)?'image':/\.(mp4|mov|webm)$/i.test(row.name)?'video':/\.(mp3|wav|m4a|ogg)$/i.test(row.name)?'audio':'file';state.assets.push({createdAt:Date.parse(row.created_at)||0,id:'upload-'+row.id,url,preview:kind==='file'?null:url,name:row.name.replace(/^[a-f0-9-]{36}-/i,''),kind,group:'uploads'});}if((data||[]).length<1000)break;offset+=1000;}renderAssets()}catch{}}
+async function loadAccountUploads(sb,session){const folder=session.user.id+'/create-assets';let offset=0;while(true){const {data,error}=await sb.storage.from('avatars').list(folder,{limit:1000,offset,sortBy:{column:'created_at',order:'desc'}});if(error)throw error;for(const row of data||[]){if(!row.id)continue;const url=sb.storage.from('avatars').getPublicUrl(folder+'/'+row.name).data.publicUrl;if(state.assets.some(a=>a.url===url))continue;const mime=row.metadata?.mimetype||'',kind=/^(image|video|audio)\//.test(mime)?mime.split('/')[0]:/\.(png|jpe?g|webp|gif|avif)$/i.test(row.name)?'image':/\.(mp4|mov|webm)$/i.test(row.name)?'video':/\.(mp3|wav|m4a|ogg)$/i.test(row.name)?'audio':'file';state.assets.push({createdAt:Date.parse(row.created_at)||0,id:'upload-'+row.id,url,preview:kind==='file'?null:url,name:row.name.replace(/^[a-f0-9-]{36}-/i,''),kind,group:'uploads'});}if((data||[]).length<1000)break;offset+=1000;}renderAssets()}
 let libraryLoad;
 function loadLibraryOnDemand(){
- if(!libraryLoad)libraryLoad=loadLibrary().then(loaded=>{if(!loaded)libraryLoad=null;},()=>{libraryLoad=null;});
+ if(!libraryLoad){
+  $('assetHelp').textContent='Loading saved assets…';
+  libraryLoad=loadLibrary().then(loaded=>{if(!loaded)libraryLoad=null;},()=>{
+   libraryLoad=null;
+   const retry=document.createElement('button');
+   retry.type='button';retry.textContent='Retry';
+   retry.onclick=loadLibraryOnDemand;
+   $('assetHelp').replaceChildren('Saved assets could not load. ',retry);
+  });
+ }
  return libraryLoad;
 }
-async function loadLibrary(){if(!await FuseExplore.session())return false;await loadAccountUploads();try{const sb=await Fuse.client(),session=await Fuse.session();const {data,error}=await sb.from('generations').select('id,output_url,type,prompt,model,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(100);if(error)throw error;for(const x of data||[]){if(!/^https:\/\//.test(x.output_url||''))continue;state.assets.push({createdAt:Date.parse(x.created_at)||0,id:'library-'+x.id,url:x.output_url,preview:x.output_url,name:(x.prompt||x.model||'Saved asset').slice(0,60),kind:/video/.test(x.type)?'video':/audio|speech|voice/.test(x.type)?'audio':'image',group:/avatar|character|twin/.test(x.model||'')?'characters':'elements'})}renderAssets();return true;}catch(e){$('assetHelp').textContent='Saved assets are temporarily unavailable. Device uploads are available.';return false;}}
+async function loadLibrary(){
+ const sb=await Fuse.client(),session=await studioSession(sb);
+ if(!session){$('assetHelp').textContent='Sign in to see assets saved to your account.';return false;}
+ const results=await Promise.allSettled([loadAccountUploads(sb,session),loadGeneratedAssets(sb,session)]);
+ if(results.some(result=>result.status==='rejected'))throw Error('Saved assets could not load.');
+ renderAssets();return true;
+}
+async function loadGeneratedAssets(sb,session){
+ const pageSize=100;
+ for(let offset=0;;offset+=pageSize){
+  const {data,error}=await sb.from('generations').select('id,output_url,type,prompt,model,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).order('id').range(offset,offset+pageSize-1);
+  if(error)throw error;
+  for(const item of data||[]){
+   const id='library-'+item.id;
+   if(!/^https:\/\//.test(item.output_url||'')||state.assets.some(asset=>asset.id===id))continue;
+   state.assets.push({id,createdAt:Date.parse(item.created_at)||0,url:item.output_url,preview:item.output_url,name:(item.prompt||item.model||'Saved asset').slice(0,60),kind:/video/.test(item.type)?'video':/audio|speech|voice/.test(item.type)?'audio':'image',group:/avatar|character|twin/.test(item.model||'')?'characters':'elements'});
+  }
+  renderAssets();
+  if((data||[]).length<pageSize)return;
+ }
+}
 let threads=[],threadKey='',polling=false,chats=[],activeChatId='',chatUser='',syncTimer,syncBusy=false,dirtyChats=new Set();
 const allTurns=()=>chats.flatMap(c=>c.turns||[]);
 const activeChat=()=>chats.find(c=>c.id===activeChatId);
@@ -262,7 +301,9 @@ async function generate(){
  if(state.busy||state.uploading||!state.model)return;
  if($('createSend').textContent==='Retry price')return refreshQuote();
  if(!$('createPrompt').value.trim()&&(!state.model.id.startsWith('sand/magi-2/')||(schema().required||[]).includes('prompt')))return note('Describe what you want to create first.');
- if(!await FuseExplore.requireAccount({reason:'Sign in to generate with your own credit balance and save the result to your Library.',draft:'composer'}))return;
+ try{
+  if(!await studioSession()&&!await FuseExplore.requireAccount({reason:'Sign in to generate with your own credit balance and save the result to your Library.',draft:'composer'}))return;
+ }catch{return note('Could not check your session. Try again when your connection is stable.');}
  const pending=chosen().filter(asset=>asset.file&&!asset.url);
  if(pending.length){
   state.uploading++;
@@ -363,7 +404,7 @@ setInterval(()=>{if(!document.hidden)refreshBalance()},60000+Math.floor(Math.ran
 $('choiceClose').onclick=()=>$('settingChoices').close();$('settingChoices').addEventListener('click',e=>{if(e.target===$('settingChoices'))$('settingChoices').close()});
 document.querySelectorAll('[data-close-sheet]').forEach(b=>b.onclick=()=>b.closest('dialog').close());document.querySelectorAll('.create-sheet').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
 $('modelOpen').onclick=()=>{state.category=null;$('modelSearch').value='';renderModels();$('modelSheet').showModal()};$('modelSearch').oninput=()=>{state.expanded=false;renderModels()};$('settingsOpen').onclick=()=>{renderSettings();$('settingsSheet').showModal()};$('settingsDone').onclick=()=>$('settingsSheet').close();$('assetOpen').onclick=()=>{if(isHF()){const key=props().image_url?'image_url':props().video_url?'video_url':'references';openAssets(key);}else openAssets(null);};$('assetsDone').onclick=()=>$('assetSheet').close();document.querySelectorAll('[data-asset-tab]').forEach(b=>b.onclick=()=>{state.tab=b.dataset.assetTab;renderAssets()});
-$('assetInput').onchange=async e=>{const files=[...e.target.files];e.target.value='';state.uploading++;refreshQuote();for(const file of files){if(file.size>100*1024*1024){note('Choose files under 100 MB.');continue}const kind=/^(image|video|audio)\//.test(file.type)?file.type.split('/')[0]:'file';const a={id:crypto.randomUUID(),name:file.name,file,preview:kind==='file'?null:URL.createObjectURL(file),kind,group:'uploads'};a.createdAt=Date.now();state.assets.unshift(a);if(canAttach(a))attachAsset(a);state.tab='uploads';renderAssets();renderChips();renderMediaPanel();try{const sb=await Fuse.client(),session=await FuseExplore.session(sb);if(!session)continue;await uploadCreateAsset(a,sb,session);}catch(error){note('Upload is available on this device; account save failed: '+error.message)}}state.uploading--;renderAssets();renderChips();renderMediaPanel();refreshQuote()};$('createSend').onclick=generate;$('createPrompt').addEventListener('input',refreshQuote);
+$('assetInput').onchange=async e=>{const files=[...e.target.files];e.target.value='';state.uploading++;refreshQuote();for(const file of files){if(file.size>100*1024*1024){note('Choose files under 100 MB.');continue}const kind=/^(image|video|audio)\//.test(file.type)?file.type.split('/')[0]:'file';const a={id:crypto.randomUUID(),name:file.name,file,preview:kind==='file'?null:URL.createObjectURL(file),kind,group:'uploads'};a.createdAt=Date.now();state.assets.unshift(a);if(canAttach(a))attachAsset(a);state.tab='uploads';renderAssets();renderChips();renderMediaPanel();try{const sb=await Fuse.client(),session=await studioSession(sb);if(!session)continue;await uploadCreateAsset(a,sb,session);}catch(error){note('Upload is available on this device; account save failed: '+error.message)}}state.uploading--;renderAssets();renderChips();renderMediaPanel();refreshQuote()};$('createSend').onclick=generate;$('createPrompt').addEventListener('input',refreshQuote);
 (async()=>{try{const response=await fetch('/api/wavespeed-catalogue?v=magi-2-credit-quotes');const data=await response.json();if(!response.ok)throw Error(data.error);state.models=data.models;state.models.sort((a,b)=>{const rank=m=>m.provider==='higgsfield'?(m.id==='bytedance/seedance-2.5/text-to-video'?-2:-1):m.id==='bytedance/seedance-2.0-mini/image-to-video-turbo'?0:m.id==='bytedance/seedance-2.0-mini/text-to-video-turbo'?1:m.id==='google/nano-banana-2.1/text-to-image'?2:10;return rank(a)-rank(b)});state.autoMode=true;resolveAutoModel();renderSettings();renderMediaPanel();refreshQuote();if(state.pendingTool){const tool=state.pendingTool;state.pendingTool=null;activateTool(tool);}await restoreThreads();await FuseExplore.registerDraft('composer',{
  capture:()=>({prompt:$('createPrompt').value,model:state.model?.id,settings:state.settings,autoMode:state.autoMode,toolScope:state.toolScope,batchSize:state.batchSize,assets:state.assets.filter(a=>state.selected.has(a.id)).map(a=>({id:a.id,name:a.name,kind:a.kind,group:a.group,createdAt:a.createdAt,url:a.url,file:a.file})),selected:[...state.selected],assetBindings:state.assetBindings}),
  restore:saved=>{state.toolScope=['Image','Video'].includes(saved.toolScope)?saved.toolScope:null;const model=state.models.find(m=>m.id===saved.model);if(model)select(model);$('createPrompt').value=saved.prompt||'';state.settings={...state.settings,...saved.settings};state.autoMode=saved.autoMode!==false;state.batchSize=saved.batchSize||1;state.assets=(saved.assets||[]).filter(a=>a.url||a.file).map(a=>({...a,preview:a.file?URL.createObjectURL(a.file):a.url}));state.selected=new Set(saved.selected||[]);state.assetBindings=saved.assetBindings||{};renderSettings();renderAssets();renderChips();renderMediaPanel();refreshQuote();note('Your draft is restored. Review the credit quote and tap Generate when ready.');}
