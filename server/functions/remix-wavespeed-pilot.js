@@ -301,8 +301,8 @@ exports.handler=async event=>{
   const result=await response.json().catch(()=>null);
   if(!response.ok&&response.status<500){
    const refund=await db.rpc('higgsfield_fail_job',{p_request_id:id,p_message:'WaveSpeed HTTP '+response.status});
-   if(refund.error)return json(502,{error:'WaveSpeed declined the render. Contact support about the credit return. Job ID: '+requestId});
-   return json(502,{error:'WaveSpeed declined the MAGI-2 request (HTTP '+response.status+'). No fallback was submitted.'});
+   if(refund.error)return json(502,{error:'Your video could not start. Contact support about the credit return. Job ID: '+requestId});
+   return json(502,{error:'Video creation is temporarily unavailable. Please try again shortly.'});
   }
   const prediction=result?.data?.id;
   if(response.ok&&typeof prediction==='string'&&/^[a-zA-Z0-9_-]{6,100}$/.test(prediction)){

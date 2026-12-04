@@ -155,13 +155,14 @@ async function submitMagi(model,input){
    body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)
   });
  }catch{
-  const error=Error('WaveSpeed did not confirm the MAGI-2 submission. Check the job before retrying.');
+  const error=Error('We couldn’t confirm that your video started. Check this job before retrying.');
   error.uncertain=true;throw error;
  }
  const result=await response.json().catch(()=>null);
  const id=result?.data?.id;
  if(response.ok&&typeof id==='string'&&id)return id;
- const error=Error('WaveSpeed did not accept the MAGI-2 request (HTTP '+response.status+').');
+ console.warn('[video submission declined]',response.status);
+ const error=Error('Video creation is temporarily unavailable. Please try again shortly.');
  error.uncertain=response.ok||response.status>=500;throw error;
 }
 async function pollMagi(id){
@@ -174,7 +175,7 @@ async function pollMagi(id){
   const url=data.outputs?.find(value=>typeof value==='string'&&value.startsWith('https://'));
   if(url)return {status:'completed',url};
  }
- if(['failed','canceled','cancelled','timeout','deleted'].includes(data?.status))return {status:'failed',error:'WaveSpeed MAGI-2 generation did not complete.'};
+ if(['failed','canceled','cancelled','timeout','deleted'].includes(data?.status))return {status:'failed',error:'Your video could not be completed. Please try again shortly.'};
  return {status:'processing'};
 }
 module.exports={waveKey,submitMagi,pollMagi,magiCredits,models,magiModels,MAGI_PREFIX,find,quote,submit,poll,key,inspect};
