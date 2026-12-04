@@ -33,7 +33,11 @@
         signal: AbortSignal.timeout(120000)
       });
     } catch {
+      if (purpose !== 'page') return uploadDirect(file, session);
       throw new Error('The reference upload was interrupted. Please retry.');
+    }
+    if (purpose !== 'page' && (response.status === 403 || response.status >= 500)) {
+      return uploadDirect(file, session);
     }
     if (!response.ok) throw new Error('Reference upload failed (HTTP ' + response.status + ').');
     return ticket.publicUrl;
