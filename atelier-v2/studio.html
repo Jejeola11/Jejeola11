@@ -44,6 +44,11 @@
     .create-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 22px;align-items:start}
     .create-card{min-width:0;display:block;text-decoration:none;color:inherit;position:relative}
     .create-media{width:100%;aspect-ratio:3/4;overflow:hidden;border:2px solid transparent;border-radius:22px;background:linear-gradient(var(--surface),var(--surface)) padding-box,var(--chrome) border-box}
+    .movie-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+    .movie-controls[hidden]{display:none}
+    .movie-controls label{display:grid;gap:4px;min-width:0;padding:9px 10px;border:1px solid #39585a;border-radius:12px;background:linear-gradient(150deg,#0d2a30,#061819);color:#dfff78;font-size:.77rem;font-weight:700}
+    .movie-controls select{min-width:0;width:100%;padding:4px 0;color:#f5fff9;background:#0a2225;border:0;font:inherit;font-size:.9rem;font-weight:500;color-scheme:dark}
+    .movie-controls select:focus-visible{outline:2px solid #dfff78;outline-offset:2px}
     .movie-placeholder{display:grid;place-items:center;height:100%;background:linear-gradient(150deg,#02090b,#123a3c);font-size:2.5rem}
     .create-media img,.create-media video{width:100%;height:100%;display:block;object-fit:cover;background:var(--surface)}
     .create-card h2{margin:10px 4px 0;font-size:15px;line-height:1.18;letter-spacing:-.3px;font-weight:500;background:var(--chrome);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -230,7 +235,7 @@
     <section class="create-agent" aria-label="Start creating">
       <div class="create-agent-brand"><img src="/atelier-v2/create-media/fuse-logo.webp" alt="">Fuse Atelier</div>
       <div id="generationChat" class="generation-chat" aria-label="Your creations"></div>
-      <div class="create-composer"><div class="composer-files" id="composerFiles"></div><textarea id="createPrompt" aria-label="Describe what you want to create" placeholder="Create a cinematic trailer for my brand"></textarea>
+      <div class="create-composer"><div id="movieControls" class="movie-controls" hidden><label><span>Film setup</span><select data-movie-setting="film"><option value="">Auto</option><option>Narrative short film</option><option>Fashion film</option><option>Product commercial</option><option>Documentary</option></select></label><label><span>Camera</span><select data-movie-setting="camera"><option value="">Auto</option><option>Slow dolly in</option><option>Handheld</option><option>Locked tripod</option><option>Wide tracking shot</option></select></label><label><span>Lighting</span><select data-movie-setting="lighting"><option value="">Auto</option><option>Soft daylight</option><option>Low-key cinematic</option><option>Golden hour</option><option>Hard studio light</option></select></label><label><span>Color Palette</span><select data-movie-setting="palette"><option value="">Auto</option><option>Warm amber</option><option>Cool blue</option><option>Muted earth tones</option><option>High-contrast monochrome</option></select></label></div><div class="composer-files" id="composerFiles"></div><textarea id="createPrompt" aria-label="Describe what you want to create" placeholder="Create a cinematic trailer for my brand"></textarea>
         <div class="composer-toolbar"><button type="button" class="composer-plus" id="assetOpen" aria-label="Add reference assets">+</button><button type="button" class="composer-pill" id="modelOpen"><span aria-hidden="true">▣</span><span id="modelLabel">Auto mode</span></button><button type="button" class="composer-settings" id="settingsOpen" aria-label="Model settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3v18M12 3v18M18 3v18M3 8h6M9 16h6M15 6h6"/></svg></button><button type="button" class="composer-send" id="createSend" aria-label="Generate with quoted credits" disabled>✦ …</button></div>
       </div><p class="composer-message" id="composerMessage" role="status" aria-live="polite"></p>
     </section>
@@ -250,7 +255,7 @@
       {cat:'Video',title:'Create Video',video:'/atelier-site/assets/course-ai-ugc.mp4',href:'video-create.html'},
       {cat:'Influencer',title:'Create Influencer',img:'/atelier-v2/create-media/create-influencer-ria-sheet.webp'},
       {cat:'Page',locked:true,title:'Build Website With AI',img:'/atelier-v2/create-media/create-website.webp',href:'page-create.html'},
-      {cat:'Movies',locked:true,title:'Create Movies',placeholder:true},
+      {cat:'Movies',title:'Create Movies',placeholder:true},
       {cat:'Voice',locked:true,title:'Clone Your Voice',voice:true,route:'audio'},
       {cat:'Flyer',locked:true,title:'AI Flyer',img:'/atelier-v2/create-media/create-flyer.webp',route:'flyer'},
       // Social content remains available in the Content tab, outside the All shortcuts.
@@ -438,7 +443,7 @@
   
   <script src="fuse-shell.js?v=auth-size-1"></script>
   <script src="media-download.js?v=character-sheet-1"></script>
-  <script src="create-composer.js?v=magi-wavespeed-6" defer></script>
+  <script src="create-composer.js?v=movies-1" defer></script>
   <script src="influencer-catalog.js?v=3" defer></script>
   <script src="influencer-scratch.js?v=10" defer></script>
   <script src="influencer-create.js?v=15" defer></script>

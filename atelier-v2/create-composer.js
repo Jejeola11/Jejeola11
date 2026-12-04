@@ -34,20 +34,21 @@ function renderModels(){const q=$('modelSearch').value.toLowerCase().trim(),root
 function activateTool(category){
  if(state.busy||state.uploading)return note('Wait for the current submission or upload to finish.');
  if(['Page','Flyer'].includes(category))return;
- if(category==='Influencer'){window.dispatchEvent(new CustomEvent('fuse-influencer-open'));return;}
+ if(category==='Influencer'){$('movieControls').hidden=true;window.dispatchEvent(new CustomEvent('fuse-influencer-open'));return;}
  window.dispatchEvent(new CustomEvent('fuse-influencer-close'));
  if(!state.models.length){state.pendingTool=category;return note('Loading creation models…');}
- const scope=['Video','Lipsync','UGC'].includes(category)?'Video':'Image';
+ const scope=['Video','Movies','Lipsync','UGC'].includes(category)?'Video':'Image';
  if(category==='Voice'){note('Voice cloning is not available in this chat yet.');return;}
  const preferred=scope==='Video'?'bytedance/seedance-2.5/text-to-video':'openai/gpt-image-2.5-sunburst/text-to-image';
  const model=state.models.find(m=>m.id===preferred)||state.models.find(m=>(isVideo(m)?'Video':'Image')===scope);
  if(!model)return note(scope+' models are temporarily unavailable.');
+ $('movieControls').hidden=category!=='Movies';
  state.toolScope=scope;state.category=scope;
  select(model,{auto:true});resolveAutoModel();renderModels();renderSettings();refreshQuote();
  for(const card of document.querySelectorAll('[data-create-tool]'))card.setAttribute('aria-pressed',String(card.dataset.createTool===category));
  const status=$('createToolStatus');
- status.textContent=category==='Influencer'?'Create Influencer · Describe your character, appearance and style, or add a reference image.':category==='Twin'?'Create Your AI Twin · Add your reference image and describe your new scene.':scope+' mode · Only '+scope.toLowerCase()+' models are shown.';
- $('createPrompt').placeholder=category==='Influencer'?'Describe your AI influencer’s appearance, outfit and scene':scope==='Image'?'Describe the image you want to create':'Describe the video you want to create';
+ status.textContent=category==='Movies'?'Create Movies · Only video models are shown.':category==='Influencer'?'Create Influencer · Describe your character, appearance and style, or add a reference image.':category==='Twin'?'Create Your AI Twin · Add your reference image and describe your new scene.':scope+' mode · Only '+scope.toLowerCase()+' models are shown.';
+ $('createPrompt').placeholder=category==='Movies'?'Describe your scene':category==='Influencer'?'Describe your AI influencer’s appearance, outfit and scene':scope==='Image'?'Describe the image you want to create':'Describe the video you want to create';
  document.querySelector('.create-composer').scrollIntoView({behavior:'smooth',block:'center'});
 }
 window.addEventListener('fuse-create-tool',event=>activateTool(event.detail?.category));
@@ -113,7 +114,15 @@ function renderSettings(){const root=$('modelSettings');root.replaceChildren();i
  if(key!=='__batch'){el.dataset.setting=key;el.setAttribute('aria-label',settingNames[key]||key.replaceAll('_',' '));if(!p.enum)el.addEventListener('input',()=>{try{state.settings[key]=p.type==='boolean'?el.checked:['integer','number'].includes(p.type)?Number(el.value):['object','array'].includes(p.type)?JSON.parse(el.value||'null'):el.value;refreshQuote()}catch{state.quote=null;$('createSend').disabled=true;note('Check the value for '+key.replaceAll('_',' '));}})}if(!el.parentElement)row.append(el);root.append(row);
  }
 }
-function inputs(urls=[],validateMedia=false){if(isHF())return hfInputs(urls,validateMedia);const out={...state.settings};if(props().enable_web_search)out.enable_web_search=false;if(props().prompt)out.prompt=$('createPrompt').value.trim();const used={image:0,video:0,audio:0};
+function moviePrompt(prompt){
+ if(!prompt||$('movieControls').hidden)return prompt;
+ const direction=[...$('movieControls').querySelectorAll('select')].filter(control=>control.value)
+  .map(control=>control.previousElementSibling.textContent+': '+control.value).join('. ');
+ const suffix=direction?'\n\nFilm direction: '+direction+'.':'';
+ return suffix&&!prompt.endsWith(suffix)?prompt+suffix:prompt;
+}
+$('movieControls')?.addEventListener('change',refreshQuote);
+function inputs(urls=[],validateMedia=false){if(isHF())return hfInputs(urls,validateMedia);const out={...state.settings};if(props().enable_web_search)out.enable_web_search=false;if(props().prompt)out.prompt=moviePrompt($('createPrompt').value.trim());const used={image:0,video:0,audio:0};
  const selected=chosen();for(const [key,p] of Object.entries(props())){if(!isMedia(key,p))continue;const kind=mediaKind(key),items=selected.filter(a=>a.kind===kind);if(p.type==='array'){const max=Math.min(p.maxItems||14,14);const take=items.slice(used[kind],used[kind]+max);if(take.length)out[key]=take.map(a=>urls.find(u=>u.id===a.id)?.url||a.url||'https://example.com/reference');used[kind]+=take.length}else{const a=items[used[kind]++];if(a)out[key]=urls.find(u=>u.id===a.id)?.url||a.url||'https://example.com/reference';}}
  if(validateMedia){for(const kind of ['image','video','audio']){const count=selected.filter(a=>a.kind===kind).length;if(count>used[kind])throw Error('This model cannot use all '+count+' '+kind+' assets. Select only the supported references or choose a different model.');}for(const key of schema().required||[]){if(isMedia(key,props()[key]||{})&&!out[key])throw Error('Add the required '+key.replaceAll('_',' ')+' reference.');}}
  return out;
@@ -198,7 +207,7 @@ function renderMediaPanel(){let root=$('composerMedia');if(!root){root=document.
  if(props().image_urls){const zone=document.createElement('button');zone.type='button';zone.className='composer-reference-zone';const n=['image_urls','video_urls','audio_urls'].reduce((sum,k)=>sum+boundAssets(k).length,0);zone.innerHTML='<span class="reference-icons">♫ ▧ ▣</span><strong>'+(n?n+' references added':'Add elements or references')+'</strong><small>'+(state.model.id.includes('2.5')?'Up to 30 references · up to 10 videos':'Up to 9 images, 3 videos and 3 audio clips')+'</small>';zone.onclick=()=>openAssets('references');root.append(zone);
  const strip=document.createElement('div');strip.className='reference-preview-strip';for(const a of chosen().filter(a=>['image_urls','video_urls','audio_urls'].some(key=>(state.assetBindings[key]||[]).includes(a.id)))){const item=document.createElement('div');item.className='composer-file';item.append(thumbnail(a));const label=document.createElement('small');label.className='reference-order';label.textContent='@'+a.kind+' '+(chosen().filter(x=>x.kind===a.kind).findIndex(x=>x.id===a.id)+1);item.append(label);const rm=document.createElement('button');rm.type='button';rm.textContent='×';rm.setAttribute('aria-label','Remove '+a.name);rm.onclick=()=>{removeAsset(a.id);renderMediaPanel();renderAssets();refreshQuote()};item.append(rm);strip.append(item);}root.append(strip);}}
 }
-function hfInputs(urls,validate){const out={...state.settings};if(props().prompt&&$('createPrompt').value.trim())out.prompt=referencePrompt($('createPrompt').value.trim(),validate);for(const [key,p] of Object.entries(props())){if(!isMedia(key,p))continue;const selected=boundAssets(key),value=a=>urls.find(u=>u.id===a.id)?.url||a.url||'https://example.com/reference';if(selected.length)out[key]=p.type==='array'?selected.map(value):value(selected[0]);if(validate&&(schema().required||[]).includes(key)&&!selected.length)throw Error('Add '+(key==='image_url'?'a start frame':'the source video')+' first.');}return out;}
+function hfInputs(urls,validate){const out={...state.settings};if(props().prompt&&$('createPrompt').value.trim())out.prompt=referencePrompt(moviePrompt($('createPrompt').value.trim()),validate);for(const [key,p] of Object.entries(props())){if(!isMedia(key,p))continue;const selected=boundAssets(key),value=a=>urls.find(u=>u.id===a.id)?.url||a.url||'https://example.com/reference';if(selected.length)out[key]=p.type==='array'?selected.map(value):value(selected[0]);if(validate&&(schema().required||[]).includes(key)&&!selected.length)throw Error('Add '+(key==='image_url'?'a start frame':'the source video')+' first.');}return out;}
 async function loadAccountUploads(sb,session){const folder=session.user.id+'/create-assets';let offset=0;while(true){const {data,error}=await sb.storage.from('avatars').list(folder,{limit:1000,offset,sortBy:{column:'created_at',order:'desc'}});if(error)throw error;for(const row of data||[]){if(!row.id)continue;const url=sb.storage.from('avatars').getPublicUrl(folder+'/'+row.name).data.publicUrl;if(state.assets.some(a=>a.url===url))continue;const mime=row.metadata?.mimetype||'',kind=/^(image|video|audio)\//.test(mime)?mime.split('/')[0]:/\.(png|jpe?g|webp|gif|avif)$/i.test(row.name)?'image':/\.(mp4|mov|webm)$/i.test(row.name)?'video':/\.(mp3|wav|m4a|ogg)$/i.test(row.name)?'audio':'file';state.assets.push({createdAt:Date.parse(row.created_at)||0,id:'upload-'+row.id,url,preview:kind==='file'?null:url,name:row.name.replace(/^[a-f0-9-]{36}-/i,''),kind,group:'uploads'});}if((data||[]).length<1000)break;offset+=1000;}renderAssets()}
 let libraryLoad;
 function loadLibraryOnDemand(){
@@ -244,6 +253,7 @@ function saveThreads(){if(!activeChat())return;for(const c of chats){if(c.turns.
 async function syncChats(){if(syncBusy||!chatUser||!dirtyChats.size)return;syncBusy=true;let failed=false;try{const sb=await Fuse.client();for(const id of [...dirtyChats]){const c=chats.find(c=>c.id===id);if(!c)continue;const timestamp=c.updated_at;const {error}=await sb.from('create_chats').upsert({user_id:chatUser,id:c.id,title:c.title,renamed:!!c.renamed,turns:JSON.parse(JSON.stringify(c.turns)),created_at:c.created_at,updated_at:timestamp},{onConflict:'user_id,id'});if(error)throw error;if(c.updated_at===timestamp)dirtyChats.delete(id)}}catch(e){failed=true;note('Chat saved on this device. Account sync will retry.')}finally{syncBusy=false;if(dirtyChats.size){clearTimeout(syncTimer);syncTimer=setTimeout(syncChats,failed?15000:300)}}}
 function closeChatMenu(){const m=$('accountMenu');if(m)m.hidden=true;if($('menuShade'))$('menuShade').hidden=true;$('menuToggle')?.setAttribute('aria-expanded','false')}
 function restoreGenerationSettings(){
+ $('movieControls').hidden=true;
  state.toolScope=null;for(const card of document.querySelectorAll('[data-create-tool]'))card.setAttribute('aria-pressed','false');
  const last=[...threads].reverse().find(t=>t.request_id||t.status==='completed');
  const model=last&&state.models.find(m=>m.id===last.model);
@@ -325,7 +335,7 @@ async function generate(){
  if(!state.quote)return refreshQuote();
  if(Number.isFinite(state.balance)&&state.balance<state.quote){state.creditDismissed=null;renderCreditNotice();return;}
  if(state.busy||state.uploading||!state.historyReady||!state.model||!state.quote)return;
- let request;try{const limit=Math.min(30000,props().prompt?.maxLength||30000);if(limit&&[...$('createPrompt').value.trim()].length>limit)throw Error('Your full prompt is preserved. Shorten it to '+limit+' characters before generating.');request=inputs([],true);if((schema().required||[]).includes('prompt')&&!request.prompt)throw Error('Describe what you want to create first.');}catch(e){return note(e.message)}
+ let request;try{const limit=Math.min(30000,props().prompt?.maxLength||30000);if(limit&&[...moviePrompt($('createPrompt').value.trim())].length>limit)throw Error('Your full prompt is preserved. Shorten it to '+limit+' characters before generating.');request=inputs([],true);if((schema().required||[]).includes('prompt')&&!request.prompt)throw Error('Describe what you want to create first.');}catch(e){return note(e.message)}
  state.busy=true;$('createSend').disabled=true;document.querySelector('.create-composer').inert=true;
  const prep={cancelled:false};pendingPreparation=prep;
  const accepted=state.unitQuote,assets=chosen(),model=state.model,count=isVideo(model)?1:state.batchSize;
