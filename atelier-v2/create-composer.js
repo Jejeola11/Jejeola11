@@ -152,7 +152,7 @@ function refreshQuote(){resolveAutoModel();clearTimeout(quoteTimer);state.quote=
   $('settingsDone').textContent='Apply';
   return;
  }
- const r=await requestQuote(state.model.id,inputs());if(version!==state.quoteVersion)return;applyQuote(r.credits)}catch(e){if(version!==state.quoteVersion)return;$('createSend').textContent='✦ —';$('settingsCost').textContent='Quote unavailable';$('settingsDone').textContent='Apply';note(e.message)}},120)}
+ const r=await requestQuote(state.model.id,inputs());if(version!==state.quoteVersion)return;applyQuote(r.credits)}catch(e){if(version!==state.quoteVersion)return;$('createSend').textContent='Retry price';$('createSend').disabled=state.busy||!!state.uploading;$('settingsCost').textContent='Quote unavailable';$('settingsDone').textContent='Apply';note(e instanceof TypeError?'Could not reach the pricing service. Tap Retry price.':e.message)}},120)}
 function selectionLimit(){if(!isHF())return 14;if(state.model.id.startsWith('sand/magi-2/'))return 20;return state.model.id.includes('2.5')?30:15;}
 function boundAssets(key){return (state.assetBindings[key]||[]).map(id=>state.assets.find(a=>a.id===id)).filter(Boolean);}
 function removeAsset(id){state.selected.delete(id);for(const key of Object.keys(state.assetBindings))state.assetBindings[key]=state.assetBindings[key].filter(x=>x!==id);}
@@ -237,7 +237,17 @@ function renderThreads(){const root=$('generationChat');root.replaceChildren();w
  else if(t.status==='failed'){const error=document.createElement('p');error.className='generation-error';error.textContent=t.modelLabel==='Scene Remix'&&/^Seedance generation did not complete\.\s*Your Fuse credits have been returned\.$/i.test(String(t.error||'').trim())?'Your Fuse credits have been returned. Your video might be against the guidelines, try removing the video sound and try again.':(t.error||'Generation failed. Please try again.');result.append(error)}
  else{const progress=document.createElement('div');progress.className='generation-progress';progress.innerHTML='<div class="generation-spinner" aria-hidden="true"></div><strong data-progress>'+estimatedProgress(t)+'%</strong><span data-stage>'+esc(t.status==='preparing'?'Preparing references…':'Generating · estimated progress')+'</span><progress max="100" value="'+estimatedProgress(t)+'" aria-label="Estimated generation progress"></progress>';if(t.status==='preparing'&&pendingPreparation){const cancel=document.createElement('button');cancel.type='button';cancel.className='generation-download';cancel.textContent='Stop';cancel.onclick=()=>{if(!pendingPreparation)return;pendingPreparation.cancelled=true;pendingPreparation.release?.();cancel.disabled=true;cancel.textContent='Stopping…';};progress.append(cancel);}result.append(progress)}article.append(result);root.append(article)}}
 function estimatedProgress(t){if(t.status==='completed')return 100;if(t.status==='preparing')return 1;return Math.min(95,Math.max(2,Math.floor(2+93*(1-Math.exp(-(Date.now()-t.started_at)/120000)))))}
-async function headers(){const session=await Fuse.session();if(!session?.access_token)throw Error('Please sign in again.');return {Authorization:'Bearer '+session.access_token}}
+async function headers(){
+ let timer;
+ try{
+  const session=await Promise.race([
+   Fuse.session(),
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Could not verify your session in time. Please try again.')),12000);})
+  ]);
+  if(!session?.access_token)throw Error('Please sign in again.');
+  return {Authorization:'Bearer '+session.access_token};
+ }finally{clearTimeout(timer);}
+}
 function removePending(id){try{localStorage.setItem('fuse_pending_jobs',JSON.stringify(JSON.parse(localStorage.getItem('fuse_pending_jobs')||'[]').filter(j=>j.request_id!==id)))}catch{}}
 async function pollThreads(){if(polling||document.hidden)return;const pending=allTurns().filter(t=>t.status==='processing'&&t.request_id);if(!pending.length)return;polling=true;try{const auth=await headers();for(const t of pending){try{const r=await fetch('/api/job-status?id='+encodeURIComponent(t.request_id),{headers:auth,cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'Could not check generation');if(data.message){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent=data.message;}if(data.status==='completed'&&/^https:\/\//.test(data.url||'')){t.status='completed';t.url=data.url;t._dirty=true;removePending(t.request_id);saveThreads();renderThreads()}else if(data.status==='failed'){t.status='failed';t.error=data.error||'Generation failed.';t._dirty=true;removePending(t.request_id);saveThreads();renderThreads()}}catch(e){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent='Reconnecting… Your generation is saved.'}}}catch(e){note(e.message)}finally{polling=false}}
 async function downloadResult(t,button){if(!window.FuseDownload)return note('Please refresh to load downloads.');const recover=['image','video'].includes(t.kind)&&t.request_id?async()=>(await Fuse.api('creation-download',{id:t.request_id})).url:undefined;
@@ -250,6 +260,7 @@ async function uploadCreateAsset(asset,sb,session){
 
 async function generate(){
  if(state.busy||state.uploading||!state.model)return;
+ if($('createSend').textContent==='Retry price')return refreshQuote();
  if(!$('createPrompt').value.trim()&&(!state.model.id.startsWith('sand/magi-2/')||(schema().required||[]).includes('prompt')))return note('Describe what you want to create first.');
  if(!await FuseExplore.requireAccount({reason:'Sign in to generate with your own credit balance and save the result to your Library.',draft:'composer'}))return;
  const pending=chosen().filter(asset=>asset.file&&!asset.url);

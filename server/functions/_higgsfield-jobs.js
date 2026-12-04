@@ -37,7 +37,8 @@ async function run(event,provided,authenticatedUser){
    return json(200,{request_id,charged:priced.credits,credits:spend.data,provider:'higgsfield'});
   }catch(e){
    if(e.uncertain){await db.from('jobs').update({meta:{...job.meta,submitting:false,submission_unknown:true},error_message:'Provider submission needs reconciliation. Do not resubmit.'}).eq('request_id',request_id);return json(200,{request_id,charged:priced.credits,warning:'Submission is being checked. Do not submit again.'});}
-   const message=remix?e.message.replaceAll('Seedance','Genjutsu'):e.message;
+   const modelName=remix?'Genjutsu':m.model_id.startsWith(hf.MAGI_PREFIX)?'MAGI‑2':'Seedance';
+   const message=e.message.replaceAll('Seedance',modelName);
    const returned=await refund(db,job,message);return json(502,{error:message,refunded:returned?priced.credits:0});
   }
  }catch(e){return json(400,{error:String(e.message||'Could not prepare Seedance.').slice(0,400)});}
