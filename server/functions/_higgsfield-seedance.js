@@ -70,6 +70,7 @@ async function inspect(url,userId,video){url=ownAsset(url,userId);const ck=url+'
  if(!result.width||!result.height||video&&(!Number.isFinite(result.duration)||result.duration<=0))throw Error('Could not inspect this reference.');
  if(metadata.size>100)metadata.clear();result.until=Date.now()+300000;metadata.set(ck,result);return result;
 }
+const magiCredits=duration=>safeCreditsFor(duration*.08);
 async function quote(m,raw,{validate=true,userId}={}){
  if(Object.hasOwn(remixRates,m.model_id)){
   const {prompt,video_url,image_urls,resolution}=arguments[1]||{};
@@ -94,14 +95,19 @@ async function quote(m,raw,{validate=true,userId}={}){
  if(m.model_id.startsWith(MAGI_PREFIX)){
   for(const url of [...imageUrls,...videoUrls,...audioUrls])ownAsset(url,userId);
   const usd=input.duration*.08;
-  return {inputs:input,credits:safeCreditsFor(usd),provider_usd:usd,
+  return {inputs:input,credits:magiCredits(input.duration),provider_usd:usd,
    pricing_source:'higgsfield-magi-2',pricing_version:'magi-2-v1'};
  }
  const maxAssets=m.model_id.includes('2.5')?30:15;
  if(imageUrls.length+videoUrls.length+audioUrls.length>maxAssets)throw Error('Select at most '+maxAssets+' reference assets for this model.');
  for(const url of [...imageUrls,...videoUrls,...audioUrls]){if(validate||!url.startsWith('https://example.com/'))ownAsset(url,userId);}
  let ratio=input.aspect_ratio||'16:9',videoSeconds=0,source,pendingVideo=false;
- for(const url of videoUrls){if(!validate&&url.startsWith('https://example.com/')){pendingVideo=true;continue;}const info=await inspect(url,userId,true);videoSeconds+=Math.max(2,Math.ceil(info.duration));if(url===input.video_url)source=info;}
+ const videoInfo=await Promise.all(videoUrls.map(url=>!validate&&url.startsWith('https://example.com/')?null:inspect(url,userId,true)));
+ for(const [index,info] of videoInfo.entries()){
+  if(!info){pendingVideo=true;continue;}
+  videoSeconds+=Math.max(2,Math.ceil(info.duration));
+  if(videoUrls[index]===input.video_url)source=info;
+ }
  if(pendingVideo)videoSeconds=Math.max(videoSeconds,m.model_id.includes('2.5')?30:15);
  if(videoSeconds>(m.model_id.includes('2.5')?30:15))throw Error('Reference video exceeds this model’s duration limit.');
  if(input.image_url&&!input.image_url.startsWith('https://example.com/'))source=await inspect(input.image_url,userId,false);
@@ -135,5 +141,5 @@ async function submit(model,input){let r;try{r=await fetch(BASE+'/'+model,{metho
  if(typeof out.request_id!=='string'||!/^[a-zA-Z0-9-]{8,100}$/.test(out.request_id)){const e=Error('Seedance submission is being checked. Do not submit it again.');e.uncertain=true;throw e;}return out.request_id;
 }
 async function poll(id){if(!/^[a-zA-Z0-9-]{8,100}$/.test(id))throw Error('Invalid Seedance task.');const r=await fetch(BASE+'/requests/'+id+'/status',{headers:headers(),signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Seedance status is temporarily unavailable.');const out=await r.json();if(out.status==='completed'){let url=out.video?.url;if(!url||!url.startsWith('https://'))throw Error('Seedance output is not available yet.');return {status:'completed',url};}if(['failed','nsfw','canceled'].includes(out.status))return {status:'failed',error:out.status==='nsfw'?'Seedance could not generate this content.':'Seedance generation did not complete.'};return {status:'processing'};}
-module.exports={models,magiModels,MAGI_PREFIX,find,quote,submit,poll,key,inspect};
+module.exports={magiCredits,models,magiModels,MAGI_PREFIX,find,quote,submit,poll,key,inspect};
 
