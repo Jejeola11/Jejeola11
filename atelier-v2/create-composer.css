@@ -98,3 +98,7 @@ body[data-page=create] .fuse-credit-notice{display:none!important}
 .composer-file>button{right:2px;top:2px;width:21px;height:21px;font-size:21px}
 #modelOpen>[aria-hidden]{display:grid;place-items:center;flex:none}
 #modelOpen>[aria-hidden] svg{display:block;width:17px;height:17px}
+
+/* Keep a stable editor size as the mobile keyboard opens and closes. */
+.create-composer #createPrompt{height:11rem;min-height:9rem;max-height:24rem;resize:vertical;overflow-y:auto;scroll-margin-block:16px;scrollbar-width:thin}
+.sent-prompt-body{max-height:clamp(16rem,55svh,30rem);overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;scrollbar-width:thin}
