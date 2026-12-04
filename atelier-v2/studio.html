@@ -44,6 +44,7 @@
     .create-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 22px;align-items:start}
     .create-card{min-width:0;display:block;text-decoration:none;color:inherit;position:relative}
     .create-media{width:100%;aspect-ratio:3/4;overflow:hidden;border:2px solid transparent;border-radius:22px;background:linear-gradient(var(--surface),var(--surface)) padding-box,var(--chrome) border-box}
+    .movie-placeholder{display:grid;place-items:center;height:100%;background:linear-gradient(150deg,#02090b,#123a3c);font-size:2.5rem}
     .create-media img,.create-media video{width:100%;height:100%;display:block;object-fit:cover;background:var(--surface)}
     .create-card h2{margin:10px 4px 0;font-size:15px;line-height:1.18;letter-spacing:-.3px;font-weight:500;background:var(--chrome);-webkit-background-clip:text;background-clip:text;color:transparent}
     .pin-badge{position:absolute;top:10px;left:10px;z-index:3;display:inline-flex;align-items:center;height:25px;padding:0 9px;border-radius:999px;background:rgba(0,16,18,.82);border:1px solid rgba(238,255,224,.20);backdrop-filter:blur(10px);font-size:9px;font-weight:600;letter-spacing:.06em;color:#fff}
@@ -249,7 +250,7 @@
       {cat:'Video',title:'Create Video',video:'/atelier-site/assets/course-ai-ugc.mp4',href:'video-create.html'},
       {cat:'Influencer',title:'Create Influencer',img:'/atelier-v2/create-media/create-influencer-ria-sheet.webp'},
       {cat:'Page',locked:true,title:'Build Website With AI',img:'/atelier-v2/create-media/create-website.webp',href:'page-create.html'},
-      {cat:'Twin',locked:true,title:'Create Your AI Twin',img:'https://res.cloudinary.com/bzw55wh2/image/upload/v1789528511/fuse-atelier/create/ai-twin-car.jpg',route:'avatar'},
+      {cat:'Movies',locked:true,title:'Create Movies',placeholder:true},
       {cat:'Voice',locked:true,title:'Clone Your Voice',voice:true,route:'audio'},
       {cat:'Flyer',locked:true,title:'AI Flyer',img:'/atelier-v2/create-media/create-flyer.webp',route:'flyer'},
       // Social content remains available in the Content tab, outside the All shortcuts.
@@ -367,6 +368,7 @@
     }
 
     function mediaMarkup(tool){
+      if(tool.placeholder)return '<div class="movie-placeholder" aria-hidden="true">🎬</div>';
       if(tool.voice)return '<div class="voice-card" aria-hidden="true"><div class="voice-bars"><i></i><i></i><i></i><i></i><i></i></div></div>';
       if(tool.video)return `<video src="${tool.video}"${tool.poster ? ` poster="${tool.poster}"` : ""} aria-label="${tool.title}" autoplay muted loop playsinline preload="metadata"></video>`;
       const fallback=tool.fallback?` onerror="this.onerror=null;this.src='${tool.fallback}'"`:'';
