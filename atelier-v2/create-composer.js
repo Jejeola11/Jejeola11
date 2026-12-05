@@ -54,7 +54,6 @@ function activateTool(category){
  const status=$('createToolStatus');
  status.textContent=category==='Movies'?'Create Movies · Only video models are shown.':category==='Influencer'?'Create Influencer · Describe your character, appearance and style, or add a reference image.':category==='Twin'?'Create Your AI Twin · Add your reference image and describe your new scene.':scope+' mode · Only '+scope.toLowerCase()+' models are shown.';
  $('createPrompt').placeholder=category==='Movies'?'Describe your scene':category==='Influencer'?'Describe your AI influencer’s appearance, outfit and scene':scope==='Image'?'Describe the image you want to create':'Describe the video you want to create';
- renderPromptPreview();
  $('createPromptSlot').scrollIntoView({behavior:'smooth',block:'start'});
 }
 window.addEventListener('fuse-create-tool',event=>activateTool(event.detail?.category));
@@ -165,7 +164,7 @@ function requestQuote(model, input){
  quoteRequests.set(key,entry);
  return entry.promise;
 }
-function refreshQuote(){renderPromptPreview();resolveAutoModel();clearTimeout(quoteTimer);state.quote=null;state.quoteVersion++;$('createSend').disabled=true;$('createSend').textContent='✦ …';$('settingsCost').textContent='Checking credit cost…';$('settingsDone').textContent='Apply ✦ …';renderCreditNotice();if(!state.model)return;const version=state.quoteVersion;
+function refreshQuote(){resolveAutoModel();clearTimeout(quoteTimer);state.quote=null;state.quoteVersion++;$('createSend').disabled=true;$('createSend').textContent='✦ …';$('settingsCost').textContent='Checking credit cost…';$('settingsDone').textContent='Apply ✦ …';renderCreditNotice();if(!state.model)return;const version=state.quoteVersion;
  const durationPrice=state.model.durationCredits?.[Number(state.settings.duration??props().duration?.default)];
  if(Number.isSafeInteger(durationPrice)){applyQuote(durationPrice);return;}
  if(state.uploading)return;
@@ -290,7 +289,7 @@ function restoreGenerationSettings(){
  select(model,{keepSettings:true});
 }
 function openChat(id){if(state.busy)return note('Please wait while your generation is submitted.');const c=chats.find(c=>c.id===id);if(!c)return;activeChatId=id;threads=c.turns;$('createPrompt').value='';state.selected.clear();state.assetBindings={};restoreGenerationSettings();renderChips();renderMediaPanel();renderAssets();renderThreads();renderChatMenu();persistChats();closeChatMenu();note('');refreshQuote();const last=threads.findLast(t=>t.product==='influencer-sheet');window.dispatchEvent(new CustomEvent('fuse-create-chat-change',{detail:{influencer:!!last,mode:last?.influencerMode}}))}
-function newChat(focus=true){if(state.busy)return note('Please wait while your generation is submitted.');const empty=chats.find(c=>!c.turns.length);if(empty)return openChat(empty.id);const now=new Date().toISOString(),c={id:crypto.randomUUID(),title:'New chat',renamed:false,turns:[],created_at:now,updated_at:now};chats.unshift(c);openChat(c.id);if(focus)focusPrompt()}
+function newChat(focus=true){if(state.busy)return note('Please wait while your generation is submitted.');const empty=chats.find(c=>!c.turns.length);if(empty)return openChat(empty.id);const now=new Date().toISOString(),c={id:crypto.randomUUID(),title:'New chat',renamed:false,turns:[],created_at:now,updated_at:now};chats.unshift(c);openChat(c.id);if(focus)$('createPrompt').focus()}
 function renameChat(c,row){row.replaceChildren();const form=document.createElement('form'),input=document.createElement('input'),save=document.createElement('button');form.className='chat-rename-form';input.value=c.title;input.maxLength=80;input.setAttribute('aria-label','Chat name');save.type='submit';save.textContent='Save';form.append(input,save);form.onsubmit=e=>{e.preventDefault();const title=input.value.trim();if(!title)return; c.title=title;c.renamed=true;c.updated_at=new Date().toISOString();dirtyChats.add(c.id);persistChats();renderChatMenu();syncChats()};input.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();renderChatMenu()}};row.append(form);input.focus();input.select()}
 function renderChatMenu(){const menu=$('accountMenu');if(!menu)return;const nav=menu.querySelector('nav');if(!nav)return;nav.setAttribute('aria-label','Create chats');nav.replaceChildren();const start=document.createElement('button');start.type='button';start.className='chat-new';start.textContent='+ New chat';start.onclick=()=>newChat();nav.append(start);const list=document.createElement('div');list.className='chat-history';for(const c of [...chats].sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at))){const row=document.createElement('div');row.className='chat-menu-row';const open=document.createElement('button');open.type='button';open.className='chat-open';open.textContent=c.title;open.title=c.title;open.setAttribute('aria-current',c.id===activeChatId?'true':'false');open.onclick=()=>openChat(c.id);const rename=document.createElement('button');rename.type='button';rename.className='chat-rename';rename.textContent='✎';rename.setAttribute('aria-label','Rename '+c.title);rename.onclick=()=>renameChat(c,row);row.append(open,rename);list.append(row)}nav.append(list);menu.setAttribute('aria-label','Your Create chats');$('menuToggle')?.setAttribute('aria-label','Open chats')}
 function promptCard(text,copyOnly=false){
@@ -530,46 +529,8 @@ $('assetSheet').addEventListener('close',()=>{
  assetVideoObserver?.disconnect();
  $('assetList').replaceChildren();
 });
-$('assetInput').onchange=async e=>{const files=[...e.target.files];e.target.value='';state.uploading++;refreshQuote();for(const file of files){if(file.size>100*1024*1024){note('Choose files under 100 MB.');continue}const kind=/^(image|video|audio)\//.test(file.type)?file.type.split('/')[0]:'file';const a={id:crypto.randomUUID(),name:file.name,file,preview:kind==='file'?null:URL.createObjectURL(file),kind,group:'uploads'};a.createdAt=Date.now();state.assets.unshift(a);if(canAttach(a))attachAsset(a);state.tab='uploads';setAssetPage(0);renderChips();renderMediaPanel();try{const sb=await Fuse.client(),session=await studioSession(sb);if(!session)continue;await uploadCreateAsset(a,sb,session);}catch(error){note('Upload is available on this device; account save failed: '+error.message)}}state.uploading--;renderAssets();renderChips();renderMediaPanel();refreshQuote()};$('createSend').onclick=generate;const promptEditor=$('createPromptEditor');
-const touchPrompt=matchMedia('(pointer:coarse)');
-let previewedPrompt;
-function renderPromptPreview(){
- const field=$('createPrompt'),preview=$('createPromptPreview'),button=$('editCreatePrompt');
- if(previewedPrompt!==field.value){
-  previewedPrompt=field.value;
-  preview.textContent=field.value;
-  preview.hidden=!field.value;
- }
- button.textContent=field.value?'Edit prompt':field.placeholder;
- button.classList.toggle('is-empty',!field.value);
-}
-function resizePromptEditor(){
- if(!promptEditor.open)return;
- promptEditor.style.height=window.visualViewport?window.visualViewport.height+'px':'';
-}
-function focusPrompt(){
- if(!touchPrompt.matches||typeof promptEditor.showModal!=='function'){$('createPrompt').focus();return;}
- if(promptEditor.open)return;
- const field=$('createPrompt');
- $('createPromptEditorField').append(field);
- promptEditor.showModal();
- resizePromptEditor();
- field.focus();
-}
-$('editCreatePrompt').onclick=focusPrompt;
-$('finishCreatePrompt').onclick=()=>promptEditor.close();
-window.visualViewport?.addEventListener('resize',resizePromptEditor);
-promptEditor.addEventListener('close',()=>{
- const field=$('createPrompt');
- $('createPromptSlot').prepend(field);
- $('editCreatePrompt').focus({preventScroll:true});
- field.dispatchEvent(new Event('input',{bubbles:true}));
-});
-renderPromptPreview();
-if(typeof promptEditor.showModal==='function')$('createPromptSlot').classList.add('prompt-reader-ready');
+$('assetInput').onchange=async e=>{const files=[...e.target.files];e.target.value='';state.uploading++;refreshQuote();for(const file of files){if(file.size>100*1024*1024){note('Choose files under 100 MB.');continue}const kind=/^(image|video|audio)\//.test(file.type)?file.type.split('/')[0]:'file';const a={id:crypto.randomUUID(),name:file.name,file,preview:kind==='file'?null:URL.createObjectURL(file),kind,group:'uploads'};a.createdAt=Date.now();state.assets.unshift(a);if(canAttach(a))attachAsset(a);state.tab='uploads';setAssetPage(0);renderChips();renderMediaPanel();try{const sb=await Fuse.client(),session=await studioSession(sb);if(!session)continue;await uploadCreateAsset(a,sb,session);}catch(error){note('Upload is available on this device; account save failed: '+error.message)}}state.uploading--;renderAssets();renderChips();renderMediaPanel();refreshQuote()};$('createSend').onclick=generate;
 $('createPrompt').addEventListener('input',()=>{
- if(promptEditor.open)return;
- renderPromptPreview();
  const duration=Number(state.settings.duration??props().duration?.default);
  const fixedPrice=state.model?.durationCredits?.[duration];
  if(!state.autoMode&&Number.isSafeInteger(fixedPrice)&&state.unitQuote===fixedPrice&&Number.isFinite(state.quote))return;
