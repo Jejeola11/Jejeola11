@@ -8,10 +8,10 @@
   <link rel="stylesheet" href="influencer-course.css?v=4">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
   <script src="fuse-shell.js?v=explore-actions-1" defer></script>
-  <script src="influencer-course.js?v=workbook-bonus-3" defer></script>
+  <script src="influencer-course.js?v=character-foundation-1" defer></script>
   <style>
     .workbook{margin-top:18px;padding:clamp(16px,4vw,28px);background:linear-gradient(150deg,#02090b,#061b1d 52%,#0b2b2c);border:1px solid #41615e;border-radius:18px;color:#fafdf8}
-    .workbook[hidden],.workbook [hidden]{display:none}
+    .workbook[hidden],.workbook [hidden],#nextModule[hidden]{display:none}
     .bonus-heading{margin:24px 0 8px;font-size:1rem;font-weight:800;color:#dfff4e;background:linear-gradient(130deg,#ffe66a,#dfff4e,#eeffe0);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
     .workbook h1{margin:5px 0 8px}.workbook p{line-height:1.5}
     .workbook-kicker{margin:0;color:#deff78;font-size:.8rem;font-weight:700}
@@ -35,7 +35,7 @@
   <main class="course-shell">
     <section id="courseAccess" class="access" aria-live="polite"><p>Checking access…</p></section>
     <section id="courseLesson" hidden>
-      <h1 id="moduleHeading" class="module-heading">Foundation &amp; Character</h1>
+      <h1 id="moduleHeading" class="module-heading">CHARACTER FOUNDATION</h1>
       <div id="modulePlayer" class="player" aria-label="Module video"><span>Video coming soon</span></div>
       <section class="learn-card"><h2>What you’ll learn</h2><p id="moduleSummary"></p><div class="action-card"><h3>Your Task</h3><p id="moduleAction">Complete this module’s practical exercise and share your result in the course group.</p></div></section>
       <div class="course-actions"><a class="submit-task" href="https://chat.whatsapp.com/KKbt2aqTSP9D0YgcODf7Sy?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener noreferrer">Submit task <span aria-hidden="true">↗</span></a><button id="nextModule" type="button">Next module →</button></div>
@@ -54,7 +54,7 @@
   <button id="drawerBackdrop" class="drawer-backdrop" type="button" aria-label="Close modules" hidden></button>
   <aside id="moduleDrawer" class="module-drawer" aria-hidden="true" aria-label="Course modules">
     <div class="drawer-head"><strong>All modules</strong><button id="closeModules" type="button" aria-label="Close modules">×</button></div>
-    <p class="drawer-name"><span>CREATE &amp; MONETIZE</span><span>VIRAL AI INFLUENCERS</span></p><p class="drawer-meta">2 modules · Learn at your pace</p>
+    <p class="drawer-name"><span>CREATE &amp; MONETIZE</span><span>VIRAL AI INFLUENCERS</span></p><p class="drawer-meta" id="moduleCount">Learn at your pace</p>
     <div class="drawer-progress"><i id="drawerProgress"></i></div><div id="moduleList" class="module-list"></div>
     <section id="courseBonuses" hidden aria-labelledby="bonusHeading"><h2 id="bonusHeading" class="bonus-heading">BONUSES</h2><div class="module-list"><button id="openWorkbook" type="button"><i aria-hidden="true"></i><span>1. 30-Day AI Influencer Workbook</span></button></div></section>
   </aside>

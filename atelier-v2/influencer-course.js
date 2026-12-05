@@ -2,18 +2,20 @@
   'use strict';
   const $=id=>document.getElementById(id);
   const access=$('courseAccess'),lesson=$('courseLesson'),player=$('modulePlayer'),drawer=$('moduleDrawer'),backdrop=$('drawerBackdrop');
-  const summaries=[
-    'Choose an audience and personality, then create two consistent AI influencer variations.',
-    'Spot a strong video idea, remix it with your own character in Fuse Scene Remix, and produce your first remix video.'
-  ];
-  const moduleHeadings=[
-    'Module 1 · FOUNDATION & CHARACTER',
-    'Module 2 · SPOT IT. REMIX IT.'
-  ];
-  const tasks=[
-    'Create two AI influencer variations and submit both.',
-    'Create your first AI remix video and submit it.'
-  ];
+  const lessonDetails={
+    'influencer-character-foundation':{
+      summary:'Build your AI influencer’s character foundation and define the visual details that make them recognizable.',
+      task:'Write a short character brief and create a reference sheet you can use in future images and videos.'
+    },
+    'influencer-m1':{
+      summary:'Choose an audience and personality, then create two consistent AI influencer variations.',
+      task:'Create two AI influencer variations and submit both.'
+    },
+    'influencer-m2':{
+      summary:'Spot a strong video idea, remix it with your own character in Fuse Scene Remix, and produce your first remix video.',
+      task:'Create your first AI remix video and submit it.'
+    }
+  };
   let modules=[],current=0;
   function closeDrawer(){drawer.classList.remove('open');drawer.setAttribute('aria-hidden','true');backdrop.hidden=true;$('openModules').setAttribute('aria-expanded','false');}
   function openDrawer(){drawer.classList.add('open');drawer.setAttribute('aria-hidden','false');backdrop.hidden=false;$('openModules').setAttribute('aria-expanded','true');$('closeModules').focus();}
@@ -36,13 +38,15 @@
     }
     return null;
   }
+  const moduleLabel=module=>'Module '+module.number+' · '+module.title;
   function select(index){
     lesson.hidden=false;$("courseWorkbook").hidden=true;
     $("openWorkbook").classList.remove("active");$("openWorkbook").removeAttribute("aria-current");
     current=index;const module=modules[index];
-    $('moduleHeading').textContent=moduleHeadings[index]||module.title;
-    $('moduleSummary').textContent=summaries[index]||'';
-    $('moduleAction').textContent=tasks[index]||'Complete the exercise from this lesson and share it in the course group.';
+    const details=lessonDetails[module.key];
+    $('moduleHeading').textContent=moduleLabel(module);
+    $('moduleSummary').textContent=details?.summary||'';
+    $('moduleAction').textContent=details?.task||'Complete the exercise from this lesson and share it in the course group.';
     player.replaceChildren();
     let video=null;try{video=media(module.url)}catch{}
     if(video)player.append(video);else{const placeholder=document.createElement('span');placeholder.textContent='Video coming soon';player.append(placeholder)}
@@ -145,15 +149,16 @@
       if(!token){access.innerHTML='<p>Sign in to check access to this course.</p><a href="/signup/">Sign in</a>';return;}
       const response=await fetch('/api/influencer-course',{headers:{authorization:'Bearer '+token},cache:'no-store'});
       const course=await response.json();if(!response.ok){access.textContent=course.error||'Could not open this course.';return;}
-      modules=(course.modules||[]).filter(module=>module.number===1||module.number===2);
+      modules=course.modules||[];
       if(!modules.length){access.textContent='No course modules are currently available.';return;}
-      modules.forEach((module,index)=>{const button=document.createElement('button');button.type='button';const dot=document.createElement('i');dot.setAttribute('aria-hidden','true');const title=document.createElement('span');title.textContent='Module '+module.number+' · '+module.title;button.append(dot,title);button.onclick=()=>select(index);$('moduleList').append(button)});
+      $('moduleCount').textContent=modules.length+(modules.length===1?' module':' modules')+' · Learn at your pace';
+      modules.forEach((module,index)=>{const button=document.createElement('button');button.type='button';const dot=document.createElement('i');dot.setAttribute('aria-hidden','true');const title=document.createElement('span');title.textContent=moduleLabel(module);button.append(dot,title);button.onclick=()=>select(index);$('moduleList').append(button)});
       mountWorkbook(data.session.user.id);
       access.hidden=true;$('courseBonuses').hidden=false;
       const params=new URLSearchParams(location.search);
       if(params.get('bonus')==='workbook'){showWorkbook();return;}
-      const requested=Number(params.get('module'));
-      select(Number.isInteger(requested)&&requested>=1&&requested<=modules.length?requested-1:0);
+      const requested=modules.findIndex(module=>module.number===Number(params.get('module')));
+      select(Math.max(0,requested));
     }catch{access.textContent='Could not check course access. Please try again.';}
   })();
 })();
