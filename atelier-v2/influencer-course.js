@@ -5,7 +5,7 @@
   const lessonDetails={
     'influencer-character-foundation':{
       summary:'Build your AI influencer’s character foundation and define the visual details that make them recognizable.',
-      task:'Write a short character brief and create a reference sheet you can use in future images and videos.'
+      task:'Research video styles and choose the kind of video you want to create. Build your character sheet and save video examples you’d like to remix or recreate. Share your video idea, character sheet, and sample links in the course WhatsApp group.'
     },
     'influencer-m1':{
       summary:'Choose an audience and personality, then create two consistent AI influencer variations.',
