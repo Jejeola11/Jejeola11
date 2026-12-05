@@ -30,7 +30,7 @@
         credentials: 'omit',
         headers: { 'Content-Type': file.type || 'application/octet-stream' },
         body: file,
-        signal: AbortSignal.timeout(120000)
+        signal: AbortSignal.timeout(file.type.startsWith('image/') ? 60000 : 120000)
       });
     } catch {
       if (purpose !== 'page') return uploadDirect(file, session);
@@ -50,11 +50,22 @@
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     const id = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
     const path = session.user.id + '/create-assets/' + id + '.' + extension;
-    const bucket = client.storage.from('avatars');
-    const { error } = await bucket.upload(path, file, {
-      contentType: file.type || 'application/octet-stream', upsert: false
-    });
-    if (error) throw new Error('Your reference could not be uploaded. Please check your connection and sign in again if the problem continues.');
-    return bucket.getPublicUrl(path).data.publicUrl;
+    const publicUrl = client.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+    const url = new URL(publicUrl);
+    url.pathname = url.pathname.replace('/object/public/', '/object/');
+    const response = await fetch(url, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: {
+        Authorization: 'Bearer ' + session.access_token,
+        apikey: client.supabaseKey,
+        'Content-Type': file.type || 'application/octet-stream',
+        'x-upsert': 'false'
+      },
+      body: file,
+      signal: AbortSignal.timeout(file.type.startsWith('image/') ? 45000 : 120000)
+    }).catch(() => { throw new Error('The reference upload was interrupted. Please retry.'); });
+    if (!response.ok) throw new Error('Could not save the reference (HTTP ' + response.status + ').');
+    return publicUrl;
   }
 })();

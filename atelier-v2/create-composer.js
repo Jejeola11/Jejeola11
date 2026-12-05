@@ -138,12 +138,18 @@ function renderCreditNotice(){
  box.hidden=!low||state.creditDismissed===String(state.balance)+':'+String(state.model?.id)+':'+String(state.lastConfirmedQuote);
  box.title=Number.isFinite(state.balance)?state.balance+' credits available'+(state.quote?' · '+state.quote+' needed':''):'';
  if(!low)state.creditDismissed=null;
- if(Number.isFinite(state.quote))$('createSend').disabled=state.busy||!!state.uploading||!state.historyReady||low;
+ if(Number.isFinite(state.quote))$('createSend').disabled=state.busy||!state.historyReady||low;
 }
 async function refreshBalance(){try{if(!await FuseExplore.session()){state.balance=null;renderCreditNotice();return;}const value=Number(await Fuse.balance());if(Number.isFinite(value)){state.balance=value;renderCreditNotice()}}catch{}}
-async function studioSession(client){
+async function withDeadline(promise,milliseconds,message){
+ let timer;
+ try{
+  return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(message)),milliseconds);})]);
+ }finally{clearTimeout(timer);}
+}
+async function readStudioSession(client){
  client ||= await Fuse.client();
- const read=async()=>{const {data,error}=await client.auth.getSession();if(error)throw error;return data?.session||null;};
+ const read=async()=>{const {data,error}=await client.auth.getSession();if(error)throw error;const session=data?.session||null;return session?.access_token?.length>=7500?Fuse.session():session;};
  try{return await read();}
  catch(error){
   if(error.name!=='AuthRetryableFetchError'&&!(error instanceof TypeError))throw error;
@@ -151,9 +157,10 @@ async function studioSession(client){
   return read();
  }
 }
+const studioSession=client=>withDeadline(readStudioSession(client),12000,'Could not verify your session in time. Please try again.');
 let quoteTimer;
 const quoteRequests=new Map();
-function applyQuote(credits){state.unitQuote=credits;const total=credits*(isVideo(state.model)?1:state.batchSize);state.quote=total;state.lastConfirmedQuote=total;$('createSend').textContent='✦ '+total;$('createSend').disabled=state.busy||!!state.uploading||!state.historyReady;$('settingsCost').textContent=total+' credits';$('settingsDone').textContent='Apply ✦ '+total;note('');renderCreditNotice()}
+function applyQuote(credits){state.unitQuote=credits;const total=credits*(isVideo(state.model)?1:state.batchSize);state.quote=total;state.lastConfirmedQuote=total;$('createSend').textContent='✦ '+total;$('createSend').disabled=state.busy||!state.historyReady;$('settingsCost').textContent=total+' credits';$('settingsDone').textContent='Apply ✦ '+total;note('');renderCreditNotice();showReferenceStatus()}
 function requestQuote(model, input){
  const key=JSON.stringify([model,input]);
  const cached=quoteRequests.get(key);
@@ -222,7 +229,7 @@ function referencePrompt(text,validate=false){
  const counts={image:0,video:0,audio:0};for(const a of chosen())if(a.kind in counts)counts[a.kind]++;
  return text.replace(/@(image|video|audio)\s*(\d+)\b/gi,(mention,kind,number)=>{kind=kind.toLowerCase();const n=Number(number);if(validate&&(n<1||n>counts[kind]))throw Error('Add the reference for @'+kind+' '+n+' or update that mention in your prompt.');return '@'+kind[0].toUpperCase()+kind.slice(1)+' '+n;});
 }
-function renderChips(){const root=$('composerFiles');root.replaceChildren();if(isHF()&&!compactReferences())return;for(const a of chosen()){const el=document.createElement('div');el.className='composer-file';el.title=a.name;const b=document.createElement('button');b.type='button';b.textContent='×';b.setAttribute('aria-label','Remove '+a.name);b.onclick=()=>{removeAsset(a.id);renderAssets();renderChips();renderMediaPanel();refreshQuote()};const label=document.createElement('small');label.className='reference-order';label.textContent=referenceLabel(a);el.append(thumbnail(a),label,b);root.append(el);}}
+function renderChips(){showReferenceStatus();const root=$('composerFiles');root.replaceChildren();if(isHF()&&!compactReferences())return;for(const a of chosen()){const el=document.createElement('div');el.className='composer-file';el.title=a.name;const b=document.createElement('button');b.type='button';b.textContent='×';b.setAttribute('aria-label','Remove '+a.name);b.onclick=()=>{removeAsset(a.id);renderAssets();renderChips();renderMediaPanel();refreshQuote()};const label=document.createElement('small');label.className='reference-order';label.textContent=referenceLabel(a);el.append(thumbnail(a),label,b);root.append(el);}}
 function renderMediaPanel(){let root=$('composerMedia');if(!root){root=document.createElement('section');root.id='composerMedia';root.setAttribute('aria-label','Model reference assets');$('createPromptSlot').after(root);}root.replaceChildren();root.hidden=!isHF()||compactReferences();if(compactReferences()){root.classList.remove('frame-mode');$('assetOpen').hidden=false;renderChips();return;}const fields=Object.keys(props()).filter(k=>isMedia(k,props()[k]));$('assetOpen').hidden=!state.autoMode&&isHF()&&!fields.length;if(!isHF()||!fields.length)return;
  const addSlot=(key,title,required)=>{const wrap=document.createElement('div');wrap.className='media-slot-wrap';const b=document.createElement('button');b.type='button';b.className='composer-media-slot';const a=boundAssets(key)[0];if(a)b.append(thumbnail(a));const icon=document.createElement('span');icon.className='media-slot-icon';icon.textContent=mediaKind(key)==='video'?'▣':'▧';const text=document.createElement('strong');text.textContent=title+(required?' *':'');b.append(icon,text);b.onclick=()=>openAssets(key);wrap.append(b);root.append(wrap);if(a){const rm=document.createElement('button');rm.type='button';rm.className='media-remove';rm.textContent='Remove '+title.toLowerCase();rm.onclick=()=>{removeAsset(a.id);renderMediaPanel();refreshQuote();};wrap.append(rm);}};
  if(props().image_url){root.classList.add('frame-mode');addSlot('image_url','Start frame',true);addSlot('end_image_url','End frame',false);}else{root.classList.remove('frame-mode');if(props().video_url)addSlot('video_url',state.model.id.endsWith('video-edit')?'Video to edit':'Video to extend',true);
@@ -381,67 +388,84 @@ function removePending(id){try{localStorage.setItem('fuse_pending_jobs',JSON.str
 async function pollThreads(){if(polling||document.hidden)return;const pending=allTurns().filter(t=>t.status==='processing'&&t.request_id);if(!pending.length)return;polling=true;try{const auth=await headers();for(const t of pending){try{const r=await fetch('/api/job-status?id='+encodeURIComponent(t.request_id),{headers:auth,cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'Could not check generation');if(data.message){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent=creationMessage(data.message);}if(data.status==='completed'&&/^https:\/\//.test(data.url||'')){t.status='completed';t.url=data.url;t._dirty=true;removePending(t.request_id);saveThreads();renderThreads()}else if(data.status==='failed'){t.status='failed';t.error=data.error||'Generation failed.';t._dirty=true;removePending(t.request_id);saveThreads();renderThreads()}}catch(e){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent='Reconnecting… Your generation is saved.'}}}catch(e){note(e.message)}finally{polling=false}}
 async function downloadResult(t,button){if(!window.FuseDownload)return note('Please refresh to load downloads.');const recover=['image','video'].includes(t.kind)&&t.request_id?async()=>(await Fuse.api('creation-download',{id:t.request_id})).url:undefined;
  await FuseDownload.download({url:t.url,title:t.product==='influencer-sheet'?'character-sheet':t.prompt,kind:t.kind,button,recover,preferRecovery:t.product==='influencer-sheet',onStatus:message=>note(message)});}
-async function uploadCreateAsset(asset,sb,session){
- if(asset.url)return;
- asset.url=await window.uploadFuseCreateReference(asset.file,session);
+const referenceUploads=new WeakMap();
+const uploadLanes=[Promise.resolve(),Promise.resolve(),Promise.resolve()];
+let nextUploadLane=0;
+function showReferenceStatus(){
+ const selected=chosen();
+ const pending=selected.filter(asset=>referenceUploads.has(asset)).length;
+ const failed=selected.some(asset=>asset.uploadError&&!asset.url);
+ const status=$('composerUploadStatus');
+ if(!status)return;
+ status.textContent=pending?'Uploading '+pending+(pending===1?' reference…':' references…')+
+  (state.busy?' Your creation will submit when they’re ready.':''):
+  failed?'Some references could not upload. Tap Generate to retry.':
+  !state.historyReady&&state.quote?'Loading your saved chats…':'';
+}
+function uploadCreateAsset(asset,session){
+ if(asset.url)return Promise.resolve(asset.url);
+ const existing=referenceUploads.get(asset);
+ if(existing)return existing;
+ const lane=nextUploadLane++%uploadLanes.length;
+ asset.uploadError=false;
+ const task=uploadLanes[lane].then(async()=>{
+  try{asset.url=await window.uploadFuseCreateReference(asset.file,session);return asset.url;}
+  catch(error){asset.uploadError=true;throw error;}
+  finally{referenceUploads.delete(asset);showReferenceStatus();}
+ });
+ referenceUploads.set(asset,task);
+ uploadLanes[lane]=task.catch(()=>{});
+ showReferenceStatus();
+ return task;
+}
+async function uploadCreateAssets(assets,session){
+ const results=await Promise.allSettled(assets.map(asset=>uploadCreateAsset(asset,session)));
+ const failed=results.find(result=>result.status==='rejected');
+ if(failed)throw failed.reason;
 }
 
 async function generate(){
- if(state.busy||state.uploading||!state.model)return;
+ if(state.busy||!state.historyReady||!state.model)return;
  if($('createSend').textContent==='Retry price')return refreshQuote();
  if(!$('createPrompt').value.trim()&&(!state.model.id.startsWith('sand/magi-2/')||(schema().required||[]).includes('prompt')))return note('Describe what you want to create first.');
- try{
-  if(!await studioSession()&&!await FuseExplore.requireAccount({reason:'Sign in to generate with your own credit balance and save the result to your Library.',draft:'composer'}))return;
- }catch{return note('Could not check your session. Try again when your connection is stable.');}
- const pending=chosen().filter(asset=>asset.file&&!asset.url);
- if(pending.length){
-  state.uploading++;
-  refreshQuote();
-  let error;
-  try{
-   const sb=await Fuse.client(),session=await Fuse.session();
-   for(const asset of pending)await uploadCreateAsset(asset,sb,session);
-  }catch(e){error=e;}
-  finally{state.uploading--;}
-  if(error){
-   $('createSend').textContent=state.quote?'Retry upload · ✦ '+state.quote:'Retry upload';
-   $('createSend').disabled=false;
-   return note('Could not upload the selected reference: '+error.message);
-  }
-  renderAssets();
-  return refreshQuote();
- }
- if(!state.quote)return refreshQuote();
  if(Number.isFinite(state.balance)&&state.balance<state.quote){state.creditDismissed=null;renderCreditNotice();return;}
- if(state.busy||state.uploading||!state.historyReady||!state.model||!state.quote)return;
- let request;
- try{
-  request=inputs([],true);
-  if((schema().required||[]).includes('prompt')&&!request.prompt)throw Error('Describe what you want to create first.');
-  const limit=props().prompt?.maxLength??30000;
-  if(request.prompt&&[...request.prompt].length>limit){
-   throw Error('This creation supports up to '+limit.toLocaleString()+' prompt characters. Your full draft is still here.');
-  }
- }catch(e){return note(e.message)}
- state.busy=true;$('createSend').disabled=true;document.querySelector('.create-composer').inert=true;
- let submissionFailed=false;
+ state.busy=true;
+ $('createSend').disabled=true;
+ document.querySelector('.create-composer').inert=true;
+ showReferenceStatus();
+ note('Checking your session…');
  let batch=[];
+ let submissionFailed=false;
+ let feedback='';
  try{
+  let session=await studioSession();
+  if(!session){
+   if(!await FuseExplore.requireAccount({reason:'Sign in to generate with your own credit balance and save the result to your Library.',draft:'composer'}))return;
+   session=await studioSession();
+   if(!session)throw Error('Please sign in to generate.');
+  }
+  const pending=chosen().filter(asset=>asset.file&&!asset.url);
+  if(pending.length){
+   note('');
+   await uploadCreateAssets(pending,session);
+   renderAssets();
+  }
+  if(!state.quote)return;
+ const request=inputs([],true);
+ if((schema().required||[]).includes('prompt')&&!request.prompt)throw Error('Describe what you want to create first.');
+ const limit=props().prompt?.maxLength??30000;
+ if(request.prompt&&[...request.prompt].length>limit)throw Error('This creation supports up to '+limit.toLocaleString()+' prompt characters. Your full draft is still here.');
  const accepted=state.unitQuote,assets=chosen(),model=state.model,count=isVideo(model)?1:state.batchSize;
+ const sent=Object.entries(request).filter(([key])=>props()[key]&&isMedia(key,props()[key])).flatMap(([,value])=>Array.isArray(value)?value:[value]);
+ if(sent.length!==assets.length||assets.some(asset=>!asset.url||!sent.includes(asset.url)))throw Error('A selected reference is missing from the request. Nothing was sent. Check the model and attachments.');
  const makeTurn=()=>({id:crypto.randomUUID(),prompt:request.prompt||label(model),modelLabel:label(model),model:model.id,kind:isVideo(model)?'video':'image',assets:assets.map(a=>({name:a.name,kind:a.kind,preview:a.preview||a.url})),status:'preparing',started_at:Date.now()});
  if(!activeChat()){const now=new Date().toISOString(),c={id:crypto.randomUUID(),title:shortTitle(request.prompt),renamed:false,turns:threads,created_at:now,updated_at:now};chats.unshift(c);activeChatId=c.id;}
  batch=Array.from({length:count},makeTurn);threads.push(...batch);saveThreads();renderThreads();note('');
  $('turn-'+batch[0].id)?.querySelector('.generation-result')?.scrollIntoView({block:'center'});
-  const urls=[];
-  for(const a of assets){if(a.url){urls.push({id:a.id,url:a.url});continue}throw Error('A reference is still uploading. Try again once it is ready.');}
-  request=inputs(urls,true);
-  const sent=Object.entries(request).filter(([k])=>props()[k]&&isMedia(k,props()[k])).flatMap(([,v])=>Array.isArray(v)?v:[v]);
-  if(sent.length!==assets.length||assets.some(a=>!sent.includes(a.url)))throw Error('A selected reference is missing from the request. Nothing was sent. Check the model and attachments.');
   for(const t of batch){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent='Sending your generation…';}
   for(let i=0;i<batch.length;i++){const turn=batch[i];turn.assets=assets.map(a=>({name:a.name,kind:a.kind,url:a.url}));try{
-   const auth=await headers();
    const response=await fetch('/api/wavespeed-run',{
-    method:'POST',credentials:'omit',headers:{...auth,'Content-Type':'application/json'},
+    method:'POST',credentials:'omit',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
     body:JSON.stringify({model:model.id,inputs:request,accepted_credits:accepted,client_request_id:turn.id}),
     signal:AbortSignal.timeout(75000)
    }).catch(()=>{throw Error('Submission could not be confirmed. Check your Library before retrying.');});
@@ -449,15 +473,25 @@ async function generate(){
    if(!response.ok||!data?.request_id)throw Error(data?.error||'Submission could not be confirmed. Check your Library before retrying.');
    turn.generationSettings=Object.fromEntries(Object.entries(request).filter(([k])=>k!=='prompt'&&!isMedia(k,props()[k]||{})));turn.generationBatch=count;turn.generationAutoAspect=state.imageAutoAspect;turn.request_id=data.request_id;turn.status='processing';turn.started_at=Date.now();
    try{const jobs=JSON.parse(localStorage.getItem('fuse_pending_jobs')||'[]');jobs.push({request_id:data.request_id,endpoint:'job-status',mediaType:turn.kind,label:turn.prompt.slice(0,60),model:model.id,started_at:turn.started_at});localStorage.setItem('fuse_pending_jobs',JSON.stringify(jobs))}catch{}
-  }catch(e){turn.status='failed';turn.error=e.message;submissionFailed=true;for(const next of batch.slice(i+1)){next.status='failed';next.error='Not submitted because the earlier image could not start.';}note(e.message);break;}saveThreads();renderThreads();}
+  }catch(e){turn.status='failed';turn.error=e.message;submissionFailed=true;for(const next of batch.slice(i+1)){next.status='failed';next.error='Not submitted because the earlier image could not start.';}feedback=e.message;break;}saveThreads();renderThreads();}
   saveThreads();if(submissionFailed){pollThreads();return;}$('createPrompt').value='';state.selected.clear();state.assetBindings={};renderChips();renderMediaPanel();renderAssets();renderThreads();pollThreads();
- }catch(e){for(const t of batch)if(t.status==='preparing'){t.status='failed';t.error=e.message;}saveThreads();renderThreads();note(e.message);}
- finally{state.busy=false;document.querySelector('.create-composer').inert=false;refreshBalance();refreshQuote();}
+ }catch(e){
+  if(batch.length){for(const t of batch)if(t.status==='preparing'){t.status='failed';t.error=e.message;}saveThreads();renderThreads();}
+  feedback=e.message;
+ }
+ finally{
+  state.busy=false;
+  document.querySelector('.create-composer').inert=false;
+  showReferenceStatus();
+  refreshBalance();
+  refreshQuote();
+  note(feedback);
+ }
 }
 
-async function restoreThreads(){try{const session=await Fuse.session();if(!session?.user?.id)return;chatUser=session.user.id;threadKey='fuse_create_chats_'+chatUser;const stored=JSON.parse(localStorage.getItem(threadKey)||'null');if(stored&&Array.isArray(stored.chats)){chats=stored.chats;activeChatId=stored.active}const legacy=JSON.parse(localStorage.getItem('fuse_create_chat_'+chatUser)||'[]');if(!chats.length&&Array.isArray(legacy)&&legacy.length){const now=new Date().toISOString();chats=[{legacyImported:true,id:crypto.randomUUID(),title:shortTitle(legacy[0].prompt),renamed:false,turns:legacy,created_at:now,updated_at:now}];dirtyChats.add(chats[0].id)}
- try{const sb=await Fuse.client();const {data,error}=await sb.from('create_chats').select('id,title,renamed,turns,created_at,updated_at').eq('user_id',chatUser).order('updated_at',{ascending:false}).limit(100);if(error)throw error;for(const remote of data||[]){const imported=chats.find(c=>c.legacyImported&&c.turns.some(t=>t.request_id&&(remote.turns||[]).some(r=>r.request_id===t.request_id)));if(imported){dirtyChats.delete(imported.id);if(activeChatId===imported.id)activeChatId=remote.id;imported.id=remote.id;delete imported.legacyImported;imported.updated_at=new Date().toISOString();dirtyChats.add(imported.id);}const i=chats.findIndex(c=>c.id===remote.id);if(i<0)chats.push(remote);else if(Date.parse(remote.updated_at)>Date.parse(chats[i].updated_at))chats[i]=remote;else if(Date.parse(remote.updated_at)<Date.parse(chats[i].updated_at))dirtyChats.add(remote.id)}for(const c of chats)if(!(data||[]).some(r=>r.id===c.id))dirtyChats.add(c.id)}catch{note('Showing chats saved on this device. Account sync will retry.')}
- for(const t of allTurns())if(t.status==='preparing'){t.status='failed';t.error='Submission was interrupted. Check Library before submitting again.'}newChat(false);syncChats();pollThreads()}catch{threads=[];renderChatMenu()}finally{state.historyReady=true;if(state.quote)$('createSend').disabled=false;renderCreditNotice()}}
+async function restoreThreads(){try{const session=await studioSession();if(!session?.user?.id)return;chatUser=session.user.id;threadKey='fuse_create_chats_'+chatUser;const stored=JSON.parse(localStorage.getItem(threadKey)||'null');if(stored&&Array.isArray(stored.chats)){chats=stored.chats;activeChatId=stored.active}const legacy=JSON.parse(localStorage.getItem('fuse_create_chat_'+chatUser)||'[]');if(!chats.length&&Array.isArray(legacy)&&legacy.length){const now=new Date().toISOString();chats=[{legacyImported:true,id:crypto.randomUUID(),title:shortTitle(legacy[0].prompt),renamed:false,turns:legacy,created_at:now,updated_at:now}];dirtyChats.add(chats[0].id)}
+ try{const sb=await Fuse.client();const {data,error}=await withDeadline(sb.from('create_chats').select('id,title,renamed,turns,created_at,updated_at').eq('user_id',chatUser).order('updated_at',{ascending:false}).limit(100),8000,'Could not load saved chats.');if(error)throw error;for(const remote of data||[]){const imported=chats.find(c=>c.legacyImported&&c.turns.some(t=>t.request_id&&(remote.turns||[]).some(r=>r.request_id===t.request_id)));if(imported){dirtyChats.delete(imported.id);if(activeChatId===imported.id)activeChatId=remote.id;imported.id=remote.id;delete imported.legacyImported;imported.updated_at=new Date().toISOString();dirtyChats.add(imported.id);}const i=chats.findIndex(c=>c.id===remote.id);if(i<0)chats.push(remote);else if(Date.parse(remote.updated_at)>Date.parse(chats[i].updated_at))chats[i]=remote;else if(Date.parse(remote.updated_at)<Date.parse(chats[i].updated_at))dirtyChats.add(remote.id)}for(const c of chats)if(!(data||[]).some(r=>r.id===c.id))dirtyChats.add(c.id)}catch{note('Showing chats saved on this device. Account sync will retry.')}
+ for(const t of allTurns())if(t.status==='preparing'){t.status='failed';t.error='Submission was interrupted. Check Library before submitting again.'}if(!$('createPrompt').value&&!state.selected.size)newChat(false);else{activeChatId='';renderChatMenu();}syncChats();pollThreads()}catch{threads=[];renderChatMenu()}finally{state.historyReady=true;renderCreditNotice();showReferenceStatus()}}
 async function startInfluencerChat({request,credits,referenceUrls=[],mode='scratch',selections=[],customPrompt=''}) {
  if(state.busy)return note('Wait for the current generation to finish.');
  if(!state.historyReady)return note('Chats are still loading. Try again in a moment.');
@@ -522,7 +556,39 @@ $('assetSheet').addEventListener('close',()=>{
  assetVideoObserver?.disconnect();
  $('assetList').replaceChildren();
 });
-$('assetInput').onchange=async e=>{const files=[...e.target.files];e.target.value='';state.uploading++;refreshQuote();for(const file of files){if(file.size>100*1024*1024){note('Choose files under 100 MB.');continue}const kind=/^(image|video|audio)\//.test(file.type)?file.type.split('/')[0]:'file';const a={id:crypto.randomUUID(),name:file.name,file,preview:kind==='file'?null:URL.createObjectURL(file),kind,group:'uploads'};a.createdAt=Date.now();state.assets.unshift(a);if(canAttach(a))attachAsset(a);state.tab='uploads';setAssetPage(0);renderChips();renderMediaPanel();try{const sb=await Fuse.client(),session=await studioSession(sb);if(!session)continue;await uploadCreateAsset(a,sb,session);}catch(error){note('Upload is available on this device; account save failed: '+error.message)}}state.uploading--;renderAssets();renderChips();renderMediaPanel();refreshQuote()};$('createSend').onclick=generate;
+$('assetInput').onchange=async event=>{
+ const files=[...event.target.files];
+ event.target.value='';
+ const assets=[];
+ let tooLarge=false;
+ for(const file of files){
+  if(file.size>100*1024*1024){tooLarge=true;continue;}
+  const kind=/^(image|video|audio)\//.test(file.type)?file.type.split('/')[0]:'file';
+  const asset={id:crypto.randomUUID(),name:file.name,file,preview:kind==='file'?null:URL.createObjectURL(file),kind,group:'uploads',createdAt:Date.now()};
+  state.assets.unshift(asset);
+  if(canAttach(asset))attachAsset(asset);
+  assets.push(asset);
+ }
+ if(!assets.length){if(tooLarge)note('Choose files under 100 MB.');return;}
+ state.tab='uploads';
+ setAssetPage(0);
+ renderChips();
+ renderMediaPanel();
+ state.uploading++;
+ refreshQuote();
+ try{
+  const session=await studioSession();
+  if(session)await uploadCreateAssets(assets,session);
+ }catch(error){if(!state.busy)note(error.message);}
+ finally{
+  state.uploading--;
+  renderAssets();
+  showReferenceStatus();
+  if(!state.busy)refreshQuote();
+ }
+ if(tooLarge&&!state.busy)note('Files over 100 MB were skipped.');
+};
+$('createSend').onclick=generate;
 $('createPrompt').addEventListener('input',()=>{
  const duration=Number(state.settings.duration??props().duration?.default);
  const fixedPrice=state.model?.durationCredits?.[duration];
