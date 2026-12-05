@@ -54,14 +54,11 @@
     document.head.appendChild(link);
   }
 
+  const layerCredits = new WeakMap();
+
   async function api(path, body) {
     const headers = { 'Content-Type': 'application/json' };
     if (window.fuseAuthHeader) Object.assign(headers, await window.fuseAuthHeader());
-    if(path==='flyer-layer-image'&&body.quote!==true){
-      const priced=await fetch('/api/'+path,{method:'POST',headers,body:JSON.stringify({...body,quote:true})});const quote=await priced.json();if(!priced.ok)throw Error(quote.error||'Credit quote unavailable.');
-      if(!Number.isSafeInteger(quote.credits)||!confirm('Generate this layer for '+quote.credits+' Fuse credits?'))throw Error('Generation cancelled. No credits were spent.');
-      body={...body,accepted_credits:quote.credits};
-    }
     const res = await fetch('/api/' + path, { method: 'POST', headers, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Request failed');
@@ -228,12 +225,8 @@
       state.step = 'editing';
       renderAll();
       setStatus('');
-      // Kick off every image layer at once — they are independent jobs.
-      const imageLayers = state.spec.layers.filter((l) => l.type === 'image');
-      if (imageLayers.length) {
-        toast(`Generating ${imageLayers.length} image layer${imageLayers.length > 1 ? 's' : ''}…`);
-        imageLayers.forEach((l) => generateLayer(l.id));
-      }
+      const firstImage = state.spec.layers.find((layer) => layer.type === 'image');
+      if (firstImage) select(firstImage.id);
     } catch (e) {
       showError(e);
     } finally { state.busy = false; renderSteps(); }
@@ -241,16 +234,22 @@
 
   async function generateLayer(layerId, tweak) {
     const layer = state.spec && state.spec.layers.find((l) => l.id === layerId);
-    if (!layer) return;
-    layer._busy = true; renderStage(); renderLayers();
+    if (!layer || layer._busy) return;
+    const credits = layerCredits.get(layer);
+    if (!Number.isSafeInteger(credits)) {
+      toast('Wait for the layer’s credit price before generating.');
+      return;
+    }
+    layer._busy = true; renderStage(); renderLayers(); renderInspector();
     try {
-      const sub = await api('flyer-layer-image', { project_id: state.projectId, layer_id: layerId, tweak: tweak || '' });
+      const sub = await api('flyer-layer-image', { project_id: state.projectId, layer_id: layerId, tweak: tweak || '', accepted_credits: credits });
       const done = await pollJob(sub.request_id);
       state.layerImages[layerId] = done.url;
     } catch (e) {
+      layerCredits.delete(layer);
       showError(new Error(`${layer.name}: ${(e && e.message) || 'generation failed'}`));
     } finally {
-      layer._busy = false; renderStage(); renderLayers();
+      layer._busy = false; renderStage(); renderLayers(); renderInspector();
     }
   }
 
@@ -427,10 +426,30 @@
     }
 
     if (layer.type === 'image') {
-      const again = el('button', 'fs-btn small', layer._busy ? 'Generating…' : '↻ Regenerate this layer');
-      again.disabled = !!layer._busy;
-      again.onclick = () => generateLayer(layer.id);
+      const again = el('button', 'fs-btn small', 'Checking price…');
+      const showPrice = (credits) => {
+        again.textContent = (state.layerImages[layer.id] ? 'Regenerate layer' : 'Generate layer') + ' · ' + credits + ' credits';
+        again.disabled = false;
+        again.onclick = () => generateLayer(layer.id);
+      };
+      again.disabled = true;
       box.appendChild(again);
+      if (layer._busy) {
+        again.textContent = 'Generating…';
+      } else if (layerCredits.has(layer)) {
+        showPrice(layerCredits.get(layer));
+      } else {
+        api('flyer-layer-image', { project_id: state.projectId, layer_id: layer.id, quote: true }).then(({ credits }) => {
+          if (!Number.isSafeInteger(credits) || credits < 1) throw Error('Could not verify the layer price.');
+          layerCredits.set(layer, credits);
+          if (again.isConnected) showPrice(credits);
+        }).catch(() => {
+          if (!again.isConnected) return;
+          again.textContent = 'Retry layer price';
+          again.disabled = false;
+          again.onclick = renderInspector;
+        });
+      }
       box.appendChild(el('p', 'fs-hint', 'Or describe a change below and only this layer is remade.'));
     }
   }
@@ -474,6 +493,10 @@
       if (!text) return;
       const layer = state.spec && state.spec.layers.find((l) => l.id === state.selectedId);
       if (!layer) { toast('Pick a layer first, then describe the change.'); return; }
+      if (layer.type === 'image' && (!layerCredits.has(layer) || layer._busy)) {
+        toast('Wait until this image layer is ready to generate.');
+        return;
+      }
       input.value = '';
       if (layer.type === 'image') {
         generateLayer(layer.id, text);

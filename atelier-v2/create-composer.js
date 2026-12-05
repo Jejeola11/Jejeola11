@@ -351,7 +351,7 @@ function renderThreads(){const root=$('generationChat');
  window.dispatchEvent(new CustomEvent('fuse-remix-chat-view',{detail:threads.some(t=>t.modelLabel==='Scene Remix')}));document.body.classList.toggle('has-generations',threads.length>0);for(const t of threads){
  const previous=document.getElementById('turn-'+t.id);
  const cached=renderedTurns.get(t);
- if(cached?.article===previous&&cached.status===t.status&&cached.url===t.url&&cached.error===t.error&&cached.assets===t.assets&&cached.requestId===t.request_id&&cached.canStop===(t.status==='preparing'&&!!pendingPreparation)){
+ if(cached?.article===previous&&cached.status===t.status&&cached.url===t.url&&cached.error===t.error&&cached.assets===t.assets&&cached.requestId===t.request_id){
   if(previous!==cursor)root.insertBefore(previous,cursor);
   cursor=previous.nextElementSibling;
   continue;
@@ -359,11 +359,11 @@ function renderThreads(){const root=$('generationChat');
  const article=document.createElement('article');article.className='generation-turn';article.id='turn-'+t.id;const user=document.createElement('div');user.className='generation-prompt';const refs=document.createElement('div');refs.className='generation-refs';for(const a of t.assets||[])refs.append(thumbnail(a));if(t.product==='influencer-sheet')user.append(refs,influencerSummaryCard(t));else user.append(refs,promptCard(t.prompt,t.modelLabel==='Scene Remix'));article.append(user);const result=document.createElement('div');result.className='generation-result';const title=document.createElement('small');title.textContent=t.modelLabel;result.append(title);
  if(t.status==='completed'&&/^https:\/\//.test(t.url||'')){const media=document.createElement(t.kind==='video'?'video':'img');media.src=t.url;media.className='generation-output';if(t.kind==='video'){media.controls=true;media.playsInline=true;media.preload='none';const aspect=/^([1-9][0-9]?):([1-9][0-9]?)$/.exec(t.generationSettings?.aspect_ratio||'');if(aspect)media.style.aspectRatio=aspect[1]+' / '+aspect[2];}else{media.alt=t.prompt;media.loading='lazy';media.decoding='async';}result.append(media);const footer=document.createElement('div');footer.className='generation-footer';const done=document.createElement('span');done.textContent='100% · Ready';const download=document.createElement('button');download.type='button';download.className='generation-download';download.textContent='↓ Download';download.onclick=()=>downloadResult(t,download);footer.append(done,download);result.append(footer)}
  else if(t.status==='failed'){const error=document.createElement('p');error.className='generation-error';error.textContent=t.modelLabel==='Scene Remix'&&/^Seedance generation did not complete\.\s*Your Fuse credits have been returned\.$/i.test(String(t.error||'').trim())?'Your Fuse credits have been returned. Your video might be against the guidelines, try removing the video sound and try again.':creationMessage(t.error||'Generation failed. Please try again.');result.append(error)}
- else{const progress=document.createElement('div');progress.className='generation-progress';progress.innerHTML='<div class="generation-spinner" aria-hidden="true"></div><strong data-progress>'+estimatedProgress(t)+'%</strong><span data-stage>'+esc(t.status==='preparing'?'Preparing references…':'Generating · estimated progress')+'</span><progress max="100" value="'+estimatedProgress(t)+'" aria-label="Estimated generation progress"></progress>';if(t.status==='preparing'&&pendingPreparation){const cancel=document.createElement('button');cancel.type='button';cancel.className='generation-download';cancel.textContent='Stop';cancel.onclick=()=>{if(!pendingPreparation)return;pendingPreparation.cancelled=true;pendingPreparation.release?.();cancel.disabled=true;cancel.textContent='Stopping…';};progress.append(cancel);}result.append(progress)}article.append(result);
+ else{const progress=document.createElement('div');progress.className='generation-progress';progress.innerHTML='<div class="generation-spinner" aria-hidden="true"></div><strong data-progress>'+estimatedProgress(t)+'%</strong><span data-stage>'+esc(t.status==='preparing'?'Preparing references…':'Generating · estimated progress')+'</span><progress max="100" value="'+estimatedProgress(t)+'" aria-label="Estimated generation progress"></progress>';result.append(progress)}article.append(result);
  if(previous===cursor&&previous)previous.replaceWith(article);
  else{previous?.remove();root.insertBefore(article,cursor);}
  cursor=article.nextElementSibling;
- renderedTurns.set(t,{article,status:t.status,url:t.url,error:t.error,assets:t.assets,requestId:t.request_id,canStop:t.status==='preparing'&&!!pendingPreparation});
+ renderedTurns.set(t,{article,status:t.status,url:t.url,error:t.error,assets:t.assets,requestId:t.request_id});
  }}
 function estimatedProgress(t){if(t.status==='completed')return 100;if(t.status==='preparing')return 1;return Math.min(95,Math.max(2,Math.floor(2+93*(1-Math.exp(-(Date.now()-t.started_at)/120000)))))}
 async function headers(){
@@ -381,7 +381,6 @@ function removePending(id){try{localStorage.setItem('fuse_pending_jobs',JSON.str
 async function pollThreads(){if(polling||document.hidden)return;const pending=allTurns().filter(t=>t.status==='processing'&&t.request_id);if(!pending.length)return;polling=true;try{const auth=await headers();for(const t of pending){try{const r=await fetch('/api/job-status?id='+encodeURIComponent(t.request_id),{headers:auth,cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'Could not check generation');if(data.message){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent=creationMessage(data.message);}if(data.status==='completed'&&/^https:\/\//.test(data.url||'')){t.status='completed';t.url=data.url;t._dirty=true;removePending(t.request_id);saveThreads();renderThreads()}else if(data.status==='failed'){t.status='failed';t.error=data.error||'Generation failed.';t._dirty=true;removePending(t.request_id);saveThreads();renderThreads()}}catch(e){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent='Reconnecting… Your generation is saved.'}}}catch(e){note(e.message)}finally{polling=false}}
 async function downloadResult(t,button){if(!window.FuseDownload)return note('Please refresh to load downloads.');const recover=['image','video'].includes(t.kind)&&t.request_id?async()=>(await Fuse.api('creation-download',{id:t.request_id})).url:undefined;
  await FuseDownload.download({url:t.url,title:t.product==='influencer-sheet'?'character-sheet':t.prompt,kind:t.kind,button,recover,preferRecovery:t.product==='influencer-sheet',onStatus:message=>note(message)});}
-let pendingPreparation=null;
 async function uploadCreateAsset(asset,sb,session){
  if(asset.url)return;
  asset.url=await window.uploadFuseCreateReference(asset.file,session);
@@ -425,7 +424,7 @@ async function generate(){
   }
  }catch(e){return note(e.message)}
  state.busy=true;$('createSend').disabled=true;document.querySelector('.create-composer').inert=true;
- const prep={cancelled:false};pendingPreparation=prep;
+ let submissionFailed=false;
  let batch=[];
  try{
  const accepted=state.unitQuote,assets=chosen(),model=state.model,count=isVideo(model)?1:state.batchSize;
@@ -434,16 +433,10 @@ async function generate(){
  batch=Array.from({length:count},makeTurn);threads.push(...batch);saveThreads();renderThreads();note('');
  $('turn-'+batch[0].id)?.querySelector('.generation-result')?.scrollIntoView({block:'center'});
   const urls=[];
-  for(const a of assets){if(prep.cancelled)return;if(a.url){urls.push({id:a.id,url:a.url});continue}throw Error('A reference is still uploading. Try again once it is ready.');}
-  if(prep.cancelled)return;
+  for(const a of assets){if(a.url){urls.push({id:a.id,url:a.url});continue}throw Error('A reference is still uploading. Try again once it is ready.');}
   request=inputs(urls,true);
   const sent=Object.entries(request).filter(([k])=>props()[k]&&isMedia(k,props()[k])).flatMap(([,v])=>Array.isArray(v)?v:[v]);
   if(sent.length!==assets.length||assets.some(a=>!sent.includes(a.url)))throw Error('A selected reference is missing from the request. Nothing was sent. Check the model and attachments.');
-  for(const t of batch){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent='Sending in 8 seconds · '+(accepted*count)+' credits · '+assets.length+' references';}
-  await new Promise(resolve=>{const timer=setTimeout(resolve,8000);prep.release=()=>{clearTimeout(timer);resolve()};});
-  if(prep.cancelled)return;
-  pendingPreparation=null;
-  renderThreads();
   for(const t of batch){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent='Sending your generation…';}
   for(let i=0;i<batch.length;i++){const turn=batch[i];turn.assets=assets.map(a=>({name:a.name,kind:a.kind,url:a.url}));try{
    const auth=await headers();
@@ -456,10 +449,10 @@ async function generate(){
    if(!response.ok||!data?.request_id)throw Error(data?.error||'Submission could not be confirmed. Check your Library before retrying.');
    turn.generationSettings=Object.fromEntries(Object.entries(request).filter(([k])=>k!=='prompt'&&!isMedia(k,props()[k]||{})));turn.generationBatch=count;turn.generationAutoAspect=state.imageAutoAspect;turn.request_id=data.request_id;turn.status='processing';turn.started_at=Date.now();
    try{const jobs=JSON.parse(localStorage.getItem('fuse_pending_jobs')||'[]');jobs.push({request_id:data.request_id,endpoint:'job-status',mediaType:turn.kind,label:turn.prompt.slice(0,60),model:model.id,started_at:turn.started_at});localStorage.setItem('fuse_pending_jobs',JSON.stringify(jobs))}catch{}
-  }catch(e){turn.status='failed';turn.error=e.message;prep.failed=true;for(const next of batch.slice(i+1)){next.status='failed';next.error='Not submitted because the earlier image could not start.';}note(e.message);break;}saveThreads();renderThreads();}
-  saveThreads();if(prep.failed){pollThreads();return;}$('createPrompt').value='';state.selected.clear();state.assetBindings={};renderChips();renderMediaPanel();renderAssets();renderThreads();pollThreads();
+  }catch(e){turn.status='failed';turn.error=e.message;submissionFailed=true;for(const next of batch.slice(i+1)){next.status='failed';next.error='Not submitted because the earlier image could not start.';}note(e.message);break;}saveThreads();renderThreads();}
+  saveThreads();if(submissionFailed){pollThreads();return;}$('createPrompt').value='';state.selected.clear();state.assetBindings={};renderChips();renderMediaPanel();renderAssets();renderThreads();pollThreads();
  }catch(e){for(const t of batch)if(t.status==='preparing'){t.status='failed';t.error=e.message;}saveThreads();renderThreads();note(e.message);}
- finally{pendingPreparation=null;state.busy=false;document.querySelector('.create-composer').inert=false;if(prep.cancelled){for(const t of batch){t.status='failed';t.error='Cancelled before submission. No generation credits spent.';}saveThreads();renderThreads();note('Cancelled. Your prompt and references are still here.');}refreshBalance();refreshQuote();}
+ finally{state.busy=false;document.querySelector('.create-composer').inert=false;refreshBalance();refreshQuote();}
 }
 
 async function restoreThreads(){try{const session=await Fuse.session();if(!session?.user?.id)return;chatUser=session.user.id;threadKey='fuse_create_chats_'+chatUser;const stored=JSON.parse(localStorage.getItem(threadKey)||'null');if(stored&&Array.isArray(stored.chats)){chats=stored.chats;activeChatId=stored.active}const legacy=JSON.parse(localStorage.getItem('fuse_create_chat_'+chatUser)||'[]');if(!chats.length&&Array.isArray(legacy)&&legacy.length){const now=new Date().toISOString();chats=[{legacyImported:true,id:crypto.randomUUID(),title:shortTitle(legacy[0].prompt),renamed:false,turns:legacy,created_at:now,updated_at:now}];dirtyChats.add(chats[0].id)}
