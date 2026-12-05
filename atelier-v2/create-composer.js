@@ -298,7 +298,7 @@ function promptCard(text,copyOnly=false){
  box.className='sent-prompt';
  const body=document.createElement('div');
  body.className='sent-prompt-body';
- if(!matchMedia('(pointer:coarse)').matches)body.tabIndex=0;
+ body.tabIndex=0;
  body.setAttribute('role','region');
  body.setAttribute('aria-label','Sent prompt');
  body.textContent=text;

@@ -104,10 +104,8 @@ body[data-page=create] .fuse-credit-notice{display:none!important}
 .sent-prompt-actions{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border-top:1px solid #315457}
 .sent-prompt-body{border-radius:13px 13px 0 0;max-height:clamp(16rem,55svh,30rem);overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;scrollbar-width:thin}
 
-/* On touch screens, let the document scroll every line of the sent prompt. */
 @media (pointer:coarse){
  .sent-prompt{background:#0e282b}
- .sent-prompt-body{max-height:none;overflow:visible}
 }
 
 #assetPages:not([hidden]){display:flex;align-items:center;justify-content:center;gap:12px;margin:16px 0}
