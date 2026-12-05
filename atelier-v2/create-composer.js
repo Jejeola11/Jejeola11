@@ -293,7 +293,46 @@ function openChat(id){if(state.busy)return note('Please wait while your generati
 function newChat(focus=true){if(state.busy)return note('Please wait while your generation is submitted.');const empty=chats.find(c=>!c.turns.length);if(empty)return openChat(empty.id);const now=new Date().toISOString(),c={id:crypto.randomUUID(),title:'New chat',renamed:false,turns:[],created_at:now,updated_at:now};chats.unshift(c);openChat(c.id);if(focus)focusPrompt()}
 function renameChat(c,row){row.replaceChildren();const form=document.createElement('form'),input=document.createElement('input'),save=document.createElement('button');form.className='chat-rename-form';input.value=c.title;input.maxLength=80;input.setAttribute('aria-label','Chat name');save.type='submit';save.textContent='Save';form.append(input,save);form.onsubmit=e=>{e.preventDefault();const title=input.value.trim();if(!title)return; c.title=title;c.renamed=true;c.updated_at=new Date().toISOString();dirtyChats.add(c.id);persistChats();renderChatMenu();syncChats()};input.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();renderChatMenu()}};row.append(form);input.focus();input.select()}
 function renderChatMenu(){const menu=$('accountMenu');if(!menu)return;const nav=menu.querySelector('nav');if(!nav)return;nav.setAttribute('aria-label','Create chats');nav.replaceChildren();const start=document.createElement('button');start.type='button';start.className='chat-new';start.textContent='+ New chat';start.onclick=()=>newChat();nav.append(start);const list=document.createElement('div');list.className='chat-history';for(const c of [...chats].sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at))){const row=document.createElement('div');row.className='chat-menu-row';const open=document.createElement('button');open.type='button';open.className='chat-open';open.textContent=c.title;open.title=c.title;open.setAttribute('aria-current',c.id===activeChatId?'true':'false');open.onclick=()=>openChat(c.id);const rename=document.createElement('button');rename.type='button';rename.className='chat-rename';rename.textContent='✎';rename.setAttribute('aria-label','Rename '+c.title);rename.onclick=()=>renameChat(c,row);row.append(open,rename);list.append(row)}nav.append(list);menu.setAttribute('aria-label','Your Create chats');$('menuToggle')?.setAttribute('aria-label','Open chats')}
- function promptCard(text,copyOnly=false){text=String(text??'');const box=document.createElement('section');box.style.cssText='border:1px solid #315457;border-radius:14px;overflow:hidden;background:linear-gradient(145deg,#102d30,#041417)';const body=document.createElement('div');body.className='sent-prompt-body';body.tabIndex=0;body.setAttribute('role','region');body.setAttribute('aria-label','Sent prompt');body.textContent=text;const footer=document.createElement('div');footer.style.cssText='display:flex;flex-wrap:wrap;gap:8px;padding:10px;border-top:1px solid #315457';for(const name of (copyOnly?['Copy prompt']:['Copy prompt','Repeat'])){const b=document.createElement('button');b.type='button';b.className='generation-download';b.textContent=name;b.onclick=async()=>{if(name==='Copy prompt'){try{await navigator.clipboard.writeText(text);b.textContent='Copied'}catch{note('Could not copy the prompt.')}}else if(!state.busy){const field=$('createPrompt');field.value=text;field.dispatchEvent(new Event('input',{bubbles:true}));field.scrollTop=0;$('createPromptSlot').scrollIntoView({block:'start'});}else note('Wait for the current submission to finish before repeating.');};footer.append(b)}box.append(body,footer);return box}
+function promptCard(text,copyOnly=false){
+ text=String(text??'');
+ const box=document.createElement('section');
+ box.className='sent-prompt';
+ const body=document.createElement('div');
+ body.className='sent-prompt-body';
+ if(!matchMedia('(pointer:coarse)').matches)body.tabIndex=0;
+ body.setAttribute('role','region');
+ body.setAttribute('aria-label','Sent prompt');
+ body.textContent=text;
+
+ const footer=document.createElement('div');
+ footer.className='sent-prompt-actions';
+ const copy=document.createElement('button');
+ copy.type='button';
+ copy.className='generation-download';
+ copy.textContent='Copy prompt';
+ copy.onclick=async()=>{
+  try{await navigator.clipboard.writeText(text);copy.textContent='Copied';}
+  catch{note('Could not copy the prompt.');}
+ };
+ footer.append(copy);
+ if(!copyOnly){
+  const repeat=document.createElement('button');
+  repeat.type='button';
+  repeat.className='generation-download';
+  repeat.textContent='Repeat';
+  repeat.onclick=()=>{
+   if(state.busy)return note('Wait for the current submission to finish before repeating.');
+   const field=$('createPrompt');
+   field.value=text;
+   field.dispatchEvent(new Event('input',{bubbles:true}));
+   field.scrollTop=0;
+   $('createPromptSlot').scrollIntoView({block:'start'});
+  };
+  footer.append(repeat);
+ }
+ box.append(body,footer);
+ return box;
+}
 function influencerSummaryCard(turn){
  const box=document.createElement('div');box.className='influencer-turn-summary';
  const heading=document.createElement('strong');heading.textContent='Create Influencer · 3:4 character sheet';box.append(heading);
@@ -319,7 +358,7 @@ function renderThreads(){const root=$('generationChat');
   continue;
  }
  const article=document.createElement('article');article.className='generation-turn';article.id='turn-'+t.id;const user=document.createElement('div');user.className='generation-prompt';const refs=document.createElement('div');refs.className='generation-refs';for(const a of t.assets||[])refs.append(thumbnail(a));if(t.product==='influencer-sheet')user.append(refs,influencerSummaryCard(t));else user.append(refs,promptCard(t.prompt,t.modelLabel==='Scene Remix'));article.append(user);const result=document.createElement('div');result.className='generation-result';const title=document.createElement('small');title.textContent=t.modelLabel;result.append(title);
- if(t.status==='completed'&&/^https:\/\//.test(t.url||'')){const media=document.createElement(t.kind==='video'?'video':'img');media.src=t.url;media.className='generation-output';if(t.kind==='video'){media.controls=true;media.playsInline=true;media.preload='none'}else{media.alt=t.prompt;media.loading='lazy';media.decoding='async';}result.append(media);const footer=document.createElement('div');footer.className='generation-footer';const done=document.createElement('span');done.textContent='100% · Ready';const download=document.createElement('button');download.type='button';download.className='generation-download';download.textContent='↓ Download';download.onclick=()=>downloadResult(t,download);footer.append(done,download);result.append(footer)}
+ if(t.status==='completed'&&/^https:\/\//.test(t.url||'')){const media=document.createElement(t.kind==='video'?'video':'img');media.src=t.url;media.className='generation-output';if(t.kind==='video'){media.controls=true;media.playsInline=true;media.preload='none';const aspect=/^([1-9][0-9]?):([1-9][0-9]?)$/.exec(t.generationSettings?.aspect_ratio||'');if(aspect)media.style.aspectRatio=aspect[1]+' / '+aspect[2];}else{media.alt=t.prompt;media.loading='lazy';media.decoding='async';}result.append(media);const footer=document.createElement('div');footer.className='generation-footer';const done=document.createElement('span');done.textContent='100% · Ready';const download=document.createElement('button');download.type='button';download.className='generation-download';download.textContent='↓ Download';download.onclick=()=>downloadResult(t,download);footer.append(done,download);result.append(footer)}
  else if(t.status==='failed'){const error=document.createElement('p');error.className='generation-error';error.textContent=t.modelLabel==='Scene Remix'&&/^Seedance generation did not complete\.\s*Your Fuse credits have been returned\.$/i.test(String(t.error||'').trim())?'Your Fuse credits have been returned. Your video might be against the guidelines, try removing the video sound and try again.':creationMessage(t.error||'Generation failed. Please try again.');result.append(error)}
  else{const progress=document.createElement('div');progress.className='generation-progress';progress.innerHTML='<div class="generation-spinner" aria-hidden="true"></div><strong data-progress>'+estimatedProgress(t)+'%</strong><span data-stage>'+esc(t.status==='preparing'?'Preparing references…':'Generating · estimated progress')+'</span><progress max="100" value="'+estimatedProgress(t)+'" aria-label="Estimated generation progress"></progress>';if(t.status==='preparing'&&pendingPreparation){const cancel=document.createElement('button');cancel.type='button';cancel.className='generation-download';cancel.textContent='Stop';cancel.onclick=()=>{if(!pendingPreparation)return;pendingPreparation.cancelled=true;pendingPreparation.release?.();cancel.disabled=true;cancel.textContent='Stopping…';};progress.append(cancel);}result.append(progress)}article.append(result);
  if(previous===cursor&&previous)previous.replaceWith(article);
