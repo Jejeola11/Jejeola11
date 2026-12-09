@@ -43,6 +43,22 @@
     .social svg{width:15px;height:15px}
     .profile-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,3vw,14px);width:min(100%,320px);margin:16px auto 6px}
     .profile-slot{aspect-ratio:9/16;border:1.5px solid transparent;border-radius:13px;background:linear-gradient(155deg,#0b2326,#061417 80%) padding-box,linear-gradient(148deg,#fcffff 2%,#889ca4 23%,#f5fafc 42%,#576d78 66%,#e3eef2 87%,#a3b5bd) border-box;box-shadow:0 0 9px #d0eafa45,inset 0 0 10px #d0eafa13}
+    .profile-lesson{min-width:0;text-decoration:none;border-radius:13px}
+    .profile-lesson .profile-slot{display:grid;place-items:center;position:relative;overflow:hidden}
+    .profile-lesson img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .profile-lesson-play{position:relative;display:grid;place-items:center;width:34px;height:34px;border:1px solid #efffff99;border-radius:50%;background:#03191cdb;color:#f5fbf8}
+    .profile-lesson-play::before{content:"";border:6px solid transparent;border-left:9px solid currentColor;border-right:0;margin-left:2px}
+    .profile-lesson:hover .profile-lesson-play,.profile-lesson:focus-visible .profile-lesson-play{background:var(--chrome);color:var(--ink)}
+    .profile-lesson-caption{display:block;margin-top:8px;color:var(--white);font-size:clamp(11px,3.3vw,13px);line-height:1.3;font-weight:700;text-wrap:balance}
+    html:has(.lesson-player[open]){overflow:hidden}
+    .lesson-player{width:min(360px,calc(100% - 24px),max(226px,calc(56.25dvh - 51px)));max-height:calc(100% - 24px);padding:12px;border:1px solid #719295;border-radius:16px;background:#082023;color:var(--white);box-shadow:0 12px 48px #000a}
+    .lesson-player::backdrop{background:#000b}
+    .lesson-player-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+    .lesson-player-header h2{margin:0;font-size:15px;line-height:1.25}
+    .lesson-player-close{flex:none;display:grid;width:44px;height:44px;place-items:center;border:1px solid var(--border);border-radius:50%;background:#113236;color:inherit;cursor:pointer;font-size:24px;line-height:1}
+    .lesson-player iframe{display:block;width:100%;aspect-ratio:9/16;border:0;border-radius:8px;background:#000}
+    .lesson-player-watch{display:inline-block;margin-top:8px;font-size:12px;line-height:1.4}
+    @media(max-height:480px) and (orientation:landscape){.lesson-player iframe{aspect-ratio:auto;height:max(200px,calc(100dvh - 128px))}}
     .section-title{margin:4px 0 22px;font-size:clamp(20px,5.15vw,28px);line-height:1.25;letter-spacing:-.035em;text-align:center;font-weight:700;color:#f5fbf8}
     .section-title.single{white-space:normal}
     .section{padding:0 0 42px}
@@ -138,10 +154,16 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.1 12a8.15 8.15 0 0 1-11.9 7.2L3.5 20.5l1.4-4.4A8.15 8.15 0 1 1 20.1 12Z"/><path d="M8.8 8.3c-.5-.3-1-.1-1.2.4-.9 2.8 3.8 7.7 6.9 7.7.6 0 1.3-.9 1.2-1.4l-2.3-1.1c-.3-.1-.7.7-1.1.6-1.4-.7-2.5-1.7-3.1-3-.1-.3.6-.7.6-1l-1-2.2Z"/></svg>
         </a>
       </nav>
-      <div class="profile-slots" aria-hidden="true">
-        <div class="profile-slot"></div>
-        <div class="profile-slot"></div>
-        <div class="profile-slot"></div>
+      <div class="profile-slots">
+        <a class="profile-lesson" href="https://www.youtube.com/watch?v=CKUyorc0BKY" data-lesson-video="CKUyorc0BKY">
+          <span class="profile-slot"><img src="https://i.ytimg.com/vi/CKUyorc0BKY/hqdefault.jpg" alt="" decoding="async"><span class="profile-lesson-play" aria-hidden="true"></span></span>
+          <span class="profile-lesson-caption">Create Your First AI Character</span>
+        </a>
+        <a class="profile-lesson" href="https://www.youtube.com/watch?v=2kYYuL6q-Kw" data-lesson-video="2kYYuL6q-Kw">
+          <span class="profile-slot"><img src="https://i.ytimg.com/vi/2kYYuL6q-Kw/hqdefault.jpg" alt="" decoding="async"><span class="profile-lesson-play" aria-hidden="true"></span></span>
+          <span class="profile-lesson-caption">Turn Your Character Into Video</span>
+        </a>
+        <div class="profile-slot" aria-hidden="true"></div>
       </div>
     </section>
 <section class="videos-section" aria-label="Director Ria’s AI videos">
@@ -228,7 +250,39 @@
     <div class="footer-whatsapp"><a class="cta" href="https://wa.me/2349044558101" target="_blank" rel="noopener noreferrer">Connect with Director Ria on WhatsApp</a></div>
   </main>
   <footer class="container page-footer">© Director Ria · Powered by <a href="https://fuseatelier.com">Fuse Atelier</a></footer>
+  <dialog class="lesson-player" id="riaLessonPlayer" aria-labelledby="riaLessonTitle">
+    <div class="lesson-player-header">
+      <h2 id="riaLessonTitle"></h2>
+      <form method="dialog"><button class="lesson-player-close" type="submit" aria-label="Close video" autofocus>×</button></form>
+    </div>
+    <iframe title="Maya tutorial video" referrerpolicy="origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+    <a class="lesson-player-watch" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a>
+  </dialog>
   <div class="toast" role="status" id="shareToast" aria-live="polite">Link copied to clipboard</div>
+  <script>
+    (() => {
+      const dialog = document.getElementById('riaLessonPlayer');
+      if (typeof dialog.showModal !== 'function') return;
+
+      const title = document.getElementById('riaLessonTitle');
+      const player = dialog.querySelector('iframe');
+      const watchLink = dialog.querySelector('.lesson-player-watch');
+      document.querySelectorAll('[data-lesson-video]').forEach(link => {
+        link.setAttribute('aria-haspopup', 'dialog');
+        link.addEventListener('click', event => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+
+          title.textContent = link.querySelector('.profile-lesson-caption').textContent;
+          player.title = title.textContent;
+          watchLink.href = link.href;
+          dialog.showModal();
+          player.src = `https://www.youtube-nocookie.com/embed/${link.dataset.lessonVideo}?autoplay=1&playsinline=1`;
+        });
+      });
+      dialog.addEventListener('close', () => player.removeAttribute('src'));
+    })();
+  </script>
   <script>
     (function(){
       var ref=new URLSearchParams(location.search).get('ref');
