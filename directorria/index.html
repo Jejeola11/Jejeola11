@@ -41,6 +41,8 @@
     .social{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(155deg,#112e31,#061519);border:1px solid #33585a;color:#ebfbf5;text-decoration:none;transition:transform .2s,border-color .2s,box-shadow .2s;box-shadow:inset 0 1px 0 #ffffff10,0 8px 24px #0004}
     .social:hover,.social:focus-visible{transform:translateY(-3px);border-color:#defb8e;box-shadow:0 0 28px #dfff4e20}
     .social svg{width:15px;height:15px}
+    .profile-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,3vw,14px);width:min(100%,320px);margin:16px auto 6px}
+    .profile-slot{aspect-ratio:9/16;border:1.5px solid transparent;border-radius:13px;background:linear-gradient(155deg,#0b2326,#061417 80%) padding-box,linear-gradient(148deg,#fcffff 2%,#889ca4 23%,#f5fafc 42%,#576d78 66%,#e3eef2 87%,#a3b5bd) border-box;box-shadow:0 0 9px #d0eafa45,inset 0 0 10px #d0eafa13}
     .section-title{margin:4px 0 22px;font-size:clamp(20px,5.15vw,28px);line-height:1.25;letter-spacing:-.035em;text-align:center;font-weight:700;color:#f5fbf8}
     .section-title.single{white-space:normal}
     .section{padding:0 0 42px}
@@ -136,6 +138,11 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.1 12a8.15 8.15 0 0 1-11.9 7.2L3.5 20.5l1.4-4.4A8.15 8.15 0 1 1 20.1 12Z"/><path d="M8.8 8.3c-.5-.3-1-.1-1.2.4-.9 2.8 3.8 7.7 6.9 7.7.6 0 1.3-.9 1.2-1.4l-2.3-1.1c-.3-.1-.7.7-1.1.6-1.4-.7-2.5-1.7-3.1-3-.1-.3.6-.7.6-1l-1-2.2Z"/></svg>
         </a>
       </nav>
+      <div class="profile-slots" aria-hidden="true">
+        <div class="profile-slot"></div>
+        <div class="profile-slot"></div>
+        <div class="profile-slot"></div>
+      </div>
     </section>
 <section class="videos-section" aria-label="Director Ria’s AI videos">
 
@@ -174,6 +181,16 @@
       </article>
     </section>
 <section class="ria-quick-answers" aria-label="AI Influencer course FAQ"><details><summary><span>Can I learn on my phone?</span></summary><p>Yes. The workflow is designed for phone users.</p></details><details><summary><span>Are generation credits included?</span></summary><p>Yes. You get 30 Fuse Credits with the course to start practising in Fuse Atelier. You can buy more if you need them.</p></details><details><summary><span>What will I make first?</span></summary><p>A character reference and your first AI influencer video.</p></details><details><summary><span>How do I get access?</span></summary><p>Follow the course checkout for access inside Fuse Atelier.</p></details></section>
+    <section class="section course-feature" aria-labelledby="freeClassTitle">
+      <article class="course-card">
+        <div class="course-poster-frame"><img class="course-poster" src="/directorria/free-ai-influencer-class.jpg" width="1086" height="1448" alt="Build Your First AI Influencer With Your Phone class flyer" loading="lazy" decoding="async"></div>
+        <div class="course-copy">
+          <h2 id="freeClassTitle">Build Your First AI Influencer With Your Phone</h2>
+          <p>The free WhatsApp class is being rescheduled. Join the group for the new dates.</p>
+          <a class="cta" href="https://chat.whatsapp.com/C707LSdHHG88WveyDrH5iR?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener noreferrer">Get Access For Free!</a>
+        </div>
+      </article>
+    </section>
     
     <section class="section course-feature" aria-labelledby="workWithMeTitle">
       <article class="course-card">
@@ -203,20 +220,6 @@
 <div class="course-poster-frame"><img class="course-poster" src="/directorria/steal-my-prompts.webp" width="630" height="840" alt="Steal My Prompts and Workflows. Learn AI for free." loading="lazy" decoding="async"></div>
 <div class="course-copy"><h2 id="freePromptsTitle">Steal My Prompts</h2><p>Learn from the prompts and workflows I use to create AI images and videos. Try them free in the Academy.</p><a class="cta" data-bio-link href="/atelier-v2/free-prompts-workflows.html">Get the Free Prompts</a></div>
 </article></section>
-    <section class="section course-feature" aria-labelledby="mayaClassTitle"><article class="course-card">
-<a class="course-poster-frame" href="/atelier-v2/maya-day-1.html" aria-label="Watch Maya’s free Day 1 class"><video class="course-poster" muted playsinline loop preload="none" poster="/atelier-v2/media/academy/maya-silver.webp" data-preview-src="/atelier-v2/media/academy/maya-runway.mp4"></video></a>
-<div class="course-copy"><h2 id="mayaClassTitle">Build Your First AI Influencer With Me</h2><p>Meet Maya. I’ll show you how I created her, changed her outfit and turned her character sheet into a runway video.</p><a class="cta" data-bio-link href="/atelier-v2/maya-day-1.html">Watch the Free Class</a></div>
-</article></section>
-    <section class="section course-feature" aria-labelledby="freeClassTitle">
-      <article class="course-card">
-        <div class="course-poster-frame"><img class="course-poster" src="/directorria/free-ai-influencer-class.jpg" width="1086" height="1448" alt="Build Your First AI Influencer With Your Phone class flyer" loading="lazy" decoding="async"></div>
-        <div class="course-copy">
-          <h2 id="freeClassTitle">Build Your First AI Influencer With Your Phone</h2>
-          <p>The free WhatsApp class is being rescheduled. Join the group for the new dates.</p>
-          <a class="cta" href="https://chat.whatsapp.com/BRA9Rwb5qSM6KkXTmITC9b?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener noreferrer">Get Access For Free!</a>
-        </div>
-      </article>
-    </section>
 <section class="section course-feature" aria-labelledby="supportFuseTitle"><article class="course-card">
 <div class="course-poster-frame"><img class="course-poster" src="/support/director-ria-cobalt.webp" alt="Director Ria, founder of Fuse Atelier" loading="lazy"></div>
 <div class="course-copy"><h2 id="supportFuseTitle">Help Me Build Fuse Atelier</h2><p>If Fuse has helped you learn, create, or find work, see what I’m building next and how you can support it.</p><a class="cta" href="/support">See What I’m Building</a></div>
