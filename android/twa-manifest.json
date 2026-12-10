@@ -1,0 +1,25 @@
+{
+  "packageId": "com.fuseatelier.app",
+  "host": "fuseatelier.com",
+  "name": "Fuse Atelier",
+  "launcherName": "Fuse Atelier",
+  "display": "standalone",
+  "startUrl": "/atelier-v2/home.html",
+  "themeColor": "#031215",
+  "themeColorDark": "#031215",
+  "navigationColor": "#031215",
+  "navigationColorDark": "#031215",
+  "backgroundColor": "#031215",
+  "iconUrl": "https://fuseatelier.com/atelier-v2/media/fuse-mark-gradient.png",
+  "enableNotifications": false,
+  "enableSiteSettingsShortcut": false,
+  "splashScreenFadeOutDuration": 280,
+  "signingKey": {
+    "path": "./fuse-atelier-release.p12",
+    "alias": "fuse-atelier-release"
+  },
+  "appVersionCode": 1,
+  "appVersion": "1.0.0",
+  "fallbackType": "customtabs",
+  "minSdkVersion": 24
+}

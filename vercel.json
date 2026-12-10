@@ -12,6 +12,10 @@
   },
   "routes": [
     {
+      "src": "/\\.well-known/assetlinks\\.json",
+      "dest": "/android/assetlinks.json"
+    },
+    {
       "src": "/join-emails/?",
       "dest": "/atelier-v2/join-emails.html"
     },

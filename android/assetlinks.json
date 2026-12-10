@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.fuseatelier.app",
+      "sha256_cert_fingerprints": [
+        "12:13:86:CC:AE:F5:E7:5D:F8:F3:8B:ED:3D:4B:08:0C:45:24:F4:20:10:A8:41:C5:A0:CB:90:02:5B:79:85:FD"
+      ]
+    }
+  }
+]
