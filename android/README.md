@@ -1,17 +1,13 @@
 # Fuse Atelier for Android
 
-This Trusted Web Activity launches the live Atelier Home screen. The website remains the source of the Android app's content.
+The launcher opens the live Atelier site in a verified browser tab. When an app tab cannot start, it opens the same page in the device's browser. It uses the Fuse logo already in the repository.
 
 ## Build a signed APK
 
-Use JDK 17, Android SDK platform 36, Android Build Tools 36.1.0, and Bubblewrap 1.28.1. Work from a separate build directory and copy `twa-manifest.json` there. Keep the release keystore outside Git. Use alias `fuse-atelier-release`.
+Use JDK 17 or newer, Android SDK platform 36, and Android Build Tools 36.1.0. Set `JAVA_HOME` and `ANDROID_HOME` before building. Keep the release keystore and password file outside Git.
 
 ```sh
-npx --yes @bubblewrap/cli@1.28.1 update --skipVersionUpgrade
-./gradlew :app:assembleRelease
-zipalign -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk app-release-aligned.apk
-apksigner sign --ks /path/to/fuse-atelier-release.p12 --ks-key-alias fuse-atelier-release --out Fuse-Atelier.apk app-release-aligned.apk
-apksigner verify --print-certs Fuse-Atelier.apk
+android/build-apk.sh /path/to/fuse-atelier-release.p12 /path/to/password-file Fuse-Atelier-1.0.1.apk
 ```
 
-Use the existing package ID and signing key for APK updates, and increment `appVersionCode`. Verify that the certificate from the signed APK matches the one served at `https://fuseatelier.com/.well-known/assetlinks.json`. Share the signed APK as a document.
+Preserve the package ID and signing key for updates, and increment the version code and version name in the build script. Verify an upgrade from the previous release and confirm that the signing certificate matches `https://fuseatelier.com/.well-known/assetlinks.json`.
