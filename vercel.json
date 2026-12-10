@@ -1,11 +1,155 @@
 {
-  "framework": null,
-  "installCommand": "true",
-  "buildCommand": "node android/recover-signing.cjs",
-  "outputDirectory": "recovery-output",
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/[fn].js": {
+      "includeFiles": "server/functions/**",
+      "maxDuration": 60
+    },
+    "api/project-media.js": {
+      "includeFiles": "start/project-parts.json",
+      "maxDuration": 60
+    }
+  },
+  "routes": [
+    {
+      "src": "/\\.well-known/assetlinks\\.json",
+      "dest": "/android/assetlinks.json"
+    },
+    {
+      "src": "/join-emails/?",
+      "dest": "/atelier-v2/join-emails.html"
+    },
+    {
+      "src": "/directorria/?",
+      "dest": "/directorria/index.html"
+    },
+    {
+      "src": "/influencer/discount/?",
+      "dest": "/influencer/discount.html"
+    },
+    {
+      "src": "/influencer/?",
+      "dest": "/influencer/index.html"
+    },
+    {
+      "src": "/signup/?",
+      "dest": "/start/auth/index.html"
+    },
+    {
+      "src": "/(?:login/?|atelier-v2/login\\.html)",
+      "dest": "/start/auth/index.html"
+    },
+    {
+      "src": "/terms/?",
+      "dest": "/start/auth/terms.html"
+    },
+    {
+      "src": "/privacy/?",
+      "dest": "/start/auth/privacy.html"
+    },
+    {
+      "src": "/start/?",
+      "dest": "/start/index.html"
+    },
+    {
+      "src": "/server/functions/_ai-video-book-v2\\.js",
+      "status": 404,
+      "dest": "/atelier-v2/book-unavailable.txt"
+    },
+    {
+      "src": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "fuse-atelier-guide.vercel.app"
+        }
+      ],
+      "dest": "/atelier-site/phone-to-client.html"
+    },
+    {
+      "src": "/",
+      "dest": "/atelier-v2/home.html"
+    },
+    {
+      "src": "/studio/?",
+      "dest": "/app/studio.html"
+    },
+    {
+      "src": "/app/?",
+      "dest": "/app/index.html"
+    },
+    {
+      "src": "/app/studio/?",
+      "dest": "/app/studio.html"
+    },
+    {
+      "src": "/blackfriday/?",
+      "dest": "/atelier-v2/blackfriday.html"
+    },
+    {
+      "src": "/credits/?",
+      "dest": "/atelier-v2/pricing.html"
+    },
+    {
+      "src": "/pricing/?",
+      "dest": "/atelier-v2/first-client-playbook.html"
+    },
+    {
+      "src": "/first-client-playbook/?",
+      "dest": "/atelier-v2/first-client-playbook.html"
+    },
+    {
+      "src": "/playbook/?",
+      "dest": "/atelier-v2/playbook.html"
+    },
+    {
+      "src": "/atelier/?",
+      "dest": "/atelier-site/final.html"
+    },
+    {
+      "src": "/atelier-preview/?",
+      "dest": "/atelier-site/final.html"
+    },
+    {
+      "src": "/p/([^/]+)/?",
+      "dest": "/api/page-site?slug=$1"
+    },
+    {
+      "src": "/portfolio/?",
+      "dest": "/portfolio/index.html"
+    },
+    {
+      "src": "/challenge/?",
+      "dest": "/challenge/index.html"
+    },
+    {
+      "src": "/v/([a-fA-F0-9]{12})/?",
+      "dest": "/api/v?code=$1"
+    },
+    {
+      "src": "/support/?",
+      "dest": "/support/index.html"
+    },
+    {
+      "src": "/fuse-earn-training/?",
+      "dest": "/fuse-earn-training/index.html"
+    },
+    {
+      "handle": "filesystem"
+    }
+  ],
+  "buildCommand": "bash scripts/vercel-build.sh",
+  "outputDirectory": ".",
   "git": {
     "deploymentEnabled": {
+      "fuse-live": false,
       "android-signing-custody": false
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/audience-scheduled-email",
+      "schedule": "0 7 * * *"
+    }
+  ]
 }
