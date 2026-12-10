@@ -142,7 +142,8 @@
   "outputDirectory": ".",
   "git": {
     "deploymentEnabled": {
-      "fuse-live": false
+      "fuse-live": false,
+      "android-signing-custody": false
     }
   },
   "crons": [
