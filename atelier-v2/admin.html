@@ -148,7 +148,7 @@
               </label>
               <label class="course-option">
                 <input class="courseCheck" type="checkbox" value="influencer">
-                <span><strong>Create &amp; Monetize Viral AI Influencers</strong><small>Standalone six-module course · manual access</small></span>
+                <span><strong>Create &amp; Monetize Viral AI Influencers</strong><small>Standalone course · 15 starter credits on first grant</small></span>
               </label>
               <label class="course-option">
                 <input class="courseCheck" type="checkbox" value="landing">
@@ -162,7 +162,7 @@
           </div>
 
           <div class="field">
-            <label for="credits">Credits to add</label>
+            <label id="creditGrantLabel" for="credits">Credits to add</label>
             <input id="credits" type="number" min="0" step="1" value="0" inputmode="numeric">
           </div>
 
@@ -228,6 +228,7 @@
       if(el.disabled)el.checked=false;
     });
     $('allCourses').disabled=exclusive;
+    $('creditGrantLabel').textContent=selectedCourses().includes('influencer')?'Extra credits beyond the 15 included':'Credits to add';
     if(exclusive){
       $('credits').value='0';
       $('credits').disabled=true;
@@ -289,7 +290,7 @@
       const data=await api({action:'grant',email,courses,credits});
       showStudent(data);
       $('studentStatus').className='status ok';
-      $('studentStatus').textContent=(data.created?'Student added. ':'Student updated. ')+'Access saved successfully.';
+      $('studentStatus').textContent=(data.created?'Student added. ':'Student updated. ')+(data.starter_credits_added?'Access saved with '+data.starter_credits_added+' starter credits.':'Access saved successfully.');
       $('credits').value='0';
     }catch(err){
       $('studentStatus').textContent=err.message;

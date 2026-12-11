@@ -25,7 +25,8 @@ exports.handler = async (event) => {
     const pack = body.pack ? PACKS[body.pack] : null;
     const custom = parseInt(body.credits, 10) || 0;
     // course: unlock a specific course by its module key (e.g. 'wk-course' = The $500 Week).
-    const course = (body.course || '').trim();
+    const requestedCourse = (body.course || '').trim();
+    const course = requestedCourse === 'academy-influencer' ? 'ai-influencer-course' : requestedCourse;
     if (!email) return json(400, { error: 'Enter the buyer\'s email.' });
     if (!pack && custom <= 0 && !course) return json(400, { error: 'Pick a pack, a course, or enter a credit amount.' });
 
@@ -51,15 +52,21 @@ exports.handler = async (event) => {
     const COURSE_PRICE = { 'wk-course': 10000, 'atelier-lane-a': 5000 };
     const amountNaira = parseInt(body.amount_naira, 10) || COURSE_PRICE[course] || 0;
     if (course && !pack && custom <= 0) {
-      const { data: existing } = await db.from('module_unlocks').select('module_key').eq('user_id', target.id).eq('module_key', course).maybeSingle();
       let bonus = 0;
-      if (!existing) {
-        await db.from('module_unlocks').insert({ user_id: target.id, module_key: course });
-        bonus = bonusCredits > 0
-          ? (course === 'atelier-full' && promoActive() ? PROMO.courseCredits : bonusCredits)
-          : (course === 'wk-course' ? 100 : 0);
-        if (bonus > 0) {
-          try { await db.rpc('add_credits', { uid: target.id, amount: bonus, why: course + '-bonus' }); } catch (e) { bonus = 0; }
+      if (course === 'ai-influencer-course') {
+        const { data, error } = await db.rpc('grant_academy_influencer', { p_user_id: target.id });
+        if (error) throw error;
+        bonus = data;
+      } else {
+        const { data: existing } = await db.from('module_unlocks').select('module_key').eq('user_id', target.id).eq('module_key', course).maybeSingle();
+        if (!existing) {
+          await db.from('module_unlocks').insert({ user_id: target.id, module_key: course });
+          bonus = bonusCredits > 0
+            ? (course === 'atelier-full' && promoActive() ? PROMO.courseCredits : bonusCredits)
+            : (course === 'wk-course' ? 100 : 0);
+          if (bonus > 0) {
+            try { await db.rpc('add_credits', { uid: target.id, amount: bonus, why: course + '-bonus' }); } catch (e) { bonus = 0; }
+          }
         }
       }
       try {

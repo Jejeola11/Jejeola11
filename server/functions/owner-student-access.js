@@ -152,12 +152,13 @@ exports.handler=async event=>{
       return json(200,{ok:true,created,...await readStudent(db,target)});
     }
 
+    const grantInfluencer=courses.includes('influencer')&&!courses.includes('all');
     let keys=[];
     if(courses.includes('all')){
       keys=['atelier-full',PLAYBOOK_KEY];
     }else{
       for(const course of courses){
-        if(ACCESS_KEYS[course])keys.push(...ACCESS_KEYS[course]);
+        if(course!=='influencer'&&ACCESS_KEYS[course])keys.push(...ACCESS_KEYS[course]);
       }
       if(courses.includes('money'))keys.push(PLAYBOOK_KEY);
     }
@@ -174,12 +175,18 @@ exports.handler=async event=>{
       }
     }
 
+    let starterCredits=0;
+    if(grantInfluencer){
+      const {data,error}=await db.rpc('grant_academy_influencer',{p_user_id:target.id});
+      if(error)throw error;
+      starterCredits=data;
+    }
     if(credits>0){
       const {error:creditError}=await db.rpc('add_credits',{uid:target.id,amount:credits,why:'fuse-operations'});
       if(creditError)throw creditError;
     }
 
-    return json(200,{ok:true,created,...await readStudent(db,target)});
+    return json(200,{ok:true,created,starter_credits_added:starterCredits,...await readStudent(db,target)});
   }catch(e){
     console.error('owner-student-access failed',e);
     return json(500,{error:(e&&e.message)||'Could not update student access.'});

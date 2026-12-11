@@ -58,7 +58,7 @@ test('all three tutorial entry pages embed the live AI Influencer course offer',
  const offer=fs.readFileSync(require.resolve('../influencer/index.html'),'utf8');
  assert(offer.includes('data-course-price'),'course price must be displayed on the linked offer');
  assert(offer.includes('https://wa.me/'),'linked offer must provide the WhatsApp purchase route');
- assert(offer.includes('Includes 30 Fuse Credits'),'the offer should reflect the current starter-credit grant');
+ assert(offer.includes('Includes 15 Fuse Credits'),'the offer should reflect the current starter-credit grant');
  for(const name of ['ocean-eyes-halloween','free-ai-tutorial','free-prompts-workflows']){
   const html=fs.readFileSync(require.resolve('../atelier-v2/'+name+'.html'),'utf8');
   assert(html.includes('id="course-offer"'),name+' contains offer target');
