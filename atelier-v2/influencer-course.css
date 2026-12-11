@@ -2,7 +2,7 @@
 .lesson-name{font-size:clamp(17px,4vw,24px);color:#fff;margin:-8px 0 22px;font-weight:500}
 
 
-/* Compact AI Influencer lessons — applied to the shared template for all six modules. */
+/* Compact layout for all AI Influencer lessons. */
 .course-top{height:66px;gap:8px;padding:8px clamp(16px,4vw,28px)}
 .brand-wrap{gap:9px;min-width:0}
 .back,.menu{width:36px;height:36px;border-radius:11px;flex:none}
@@ -14,7 +14,8 @@
 .course-shell{padding-top:8px;padding-bottom:60px}
 .course-shell .module-heading{
   display:block;margin:0 0 16px;font-size:clamp(16px,4.4vw,23px);
-  line-height:1.25;letter-spacing:-.025em;font-weight:700;white-space:nowrap;
+  line-height:1.25;letter-spacing:-.025em;font-weight:700;
+  white-space:normal;overflow-wrap:anywhere;text-wrap:balance;
   background:var(--chrome);-webkit-background-clip:text;background-clip:text;color:transparent
 }
 .player{margin-top:0;margin-bottom:22px}
@@ -60,6 +61,6 @@
 /* Director Ria module 1–2 title/CTA refinements, Nov 2026 */
 .drawer-name{font-size:clamp(16px,4.5vw,19px);letter-spacing:.02em;line-height:1.42;font-weight:600}
 .drawer-name span{display:block;white-space:nowrap}
-.course-shell .module-heading{font-size:clamp(14px,3.75vw,21px);letter-spacing:-.035em;white-space:nowrap}
+.course-shell .module-heading{font-size:clamp(14px,3.75vw,21px);letter-spacing:-.035em}
 .course-actions .submit-task,.course-actions .submit-task:visited{background:var(--chrome);color:#001012;border:1px solid transparent;font-weight:700;box-shadow:0 5px 16px rgba(223,255,78,.15)}
 .course-actions .submit-task:hover{filter:brightness(1.06)}
