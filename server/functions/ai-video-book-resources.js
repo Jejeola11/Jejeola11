@@ -11,7 +11,7 @@ exports.handler = async event => {
     const {data:profile,error:profileError} = await db.from('profiles').select('is_admin').eq('id',user.id).maybeSingle();
     if (profileError) throw profileError;
     if (!profile?.is_admin) {
-      const {data:unlock,error:unlockError} = await db.from('module_unlocks')
+      const {data:unlock,error:unlockError} = await db.from('academy_entitlements')
         .select('module_key').eq('user_id',user.id).eq('module_key','ai-video-business-guide').limit(1);
       if (unlockError) throw unlockError;
       if (!unlock?.length) return json(403,{error:'These resources have not been added to your Academy access yet.'});

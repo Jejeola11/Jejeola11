@@ -38,7 +38,7 @@ dialog.fuse-december-fest::backdrop {
   width: 100%;
   height: auto;
   aspect-ratio: 5 / 4;
-  max-height: 60%;
+  max-height: 51%;
   flex: 0 0 auto;
   object-fit: contain;
   background: #fff;
@@ -62,13 +62,13 @@ dialog.fuse-december-fest::backdrop {
 .fuse-december-fest .fuse-fest-details {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 8px 12px 3px;
+  padding: 7px 12px 3px;
   overflow: auto;
   overscroll-behavior: contain;
 }
 .fuse-december-fest .fuse-fest-details h2 {
   margin: 0 0 5px;
-  color: #fff3d5;
+  color: #e5ff8b;
   font-size: clamp(15px, 4.6cqw, 21px);
   font-weight: 700;
   line-height: 1.1;
@@ -78,7 +78,7 @@ dialog.fuse-december-fest::backdrop {
 .fuse-december-fest .fuse-fest-details ul {
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: repeat(3, auto);
+  grid-template-rows: repeat(4, auto);
   grid-template-columns: 1.13fr 1fr;
   column-gap: 9px;
   row-gap: 3px;
@@ -102,12 +102,32 @@ dialog.fuse-december-fest::backdrop {
   color: #ffdc9f;
   font-weight: 700;
 }
-.fuse-december-fest .fuse-fest-details p {
-  margin: 6px 0 0;
+.fuse-december-fest .fuse-fest-details h2,
+.fuse-december-fest .fuse-fest-details h3 {
+  background: linear-gradient(105deg, #fff1a0 12%, #f5e449 28%, #b8ff53 53%, #fff 84%);
+  background-clip: text;
+  color: transparent;
+}
+.fuse-december-fest .fuse-fest-subtitle {
+  margin: 0 0 5px;
   color: #eefbfa;
-  font-size: clamp(10px, 3.25cqw, 14px);
-  line-height: 1.15;
+  font-size: clamp(10px, 3.1cqw, 13px);
+  line-height: 1.18;
   text-align: center;
+}
+.fuse-december-fest .fuse-fest-details h3 {
+  margin: 0 0 5px;
+  width: fit-content;
+  font-size: clamp(11px, 3.35cqw, 14px);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.fuse-december-fest .fuse-fest-details h3::after {
+  content: "";
+  display: block;
+  height: 2px;
+  margin-top: 3px;
+  background: var(--fest-silver);
 }
 .fuse-december-fest .fuse-fest-details strong {
   color: #ffda93;

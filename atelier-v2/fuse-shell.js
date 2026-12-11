@@ -445,7 +445,7 @@ if(typeof window.AbortSignal?.timeout!=='function'&&typeof window.AbortControlle
   }).catch(()=>{});
 
   const decemberFest = document.createElement('script');
-  decemberFest.src = '/atelier-v2/december-fest.js?v=1';
+  decemberFest.src = '/atelier-v2/december-fest.js?v=2';
   document.body.append(decemberFest);
 
   // One shared offer loader for Home and Academy; payment and ownership stay server verified.

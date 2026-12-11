@@ -16,7 +16,7 @@
 
   const repeatMs = 5 * 60 * 1000;
   const retryMs = 10 * 1000;
-  const checkout = new URLSearchParams({ buy: 'membership', return: '/atelier-v2/learn.html#membership' });
+  const checkout = new URLSearchParams({ buy: 'membership', return: '/atelier-v2/learn.html' });
   const ref = query.get('ref');
   if (ref && /^[a-z0-9-]{5,80}$/i.test(ref)) checkout.set('ref', ref);
 
@@ -34,22 +34,25 @@
       width="2000" height="1600" alt="December Sales Fest package with six Academy courses and 30 Fuse Credits">
     <div class="fuse-fest-details">
       <h2>What's inside the Fest</h2>
+      <p class="fuse-fest-subtitle">Get Access to All Academy Course with ${membership.credits} Monthly Fuse Credits.</p>
+      <h3>Courses included</h3>
       <ul>
         <li>Create &amp; Monetize Viral AI Influencers</li>
         <li>14-Day AI Video Client Challenge</li>
         <li>The Money Engine System</li>
+        <li>Zero To First 10 Million With AI Video (Ebook)</li>
         <li>AI UGC &amp; Influencer</li>
         <li>Landing Page Design</li>
         <li>Design &amp; Flyers</li>
+        <li><strong>${membership.credits} Fuse Credits</strong></li>
       </ul>
-      <p><strong>+ ${membership.credits} Fuse Credits</strong> every ${membership.durationDays} days</p>
     </div>
-    <a class="fuse-fest-cta" href="/atelier-v2/learn.html?${checkout}#membership">Get Package For ${naira(membership.amount)}</a>
+    <a class="fuse-fest-cta" href="/atelier-v2/learn.html?${checkout}">Get Package For ${naira(membership.amount)}</a>
   `;
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = '/atelier-v2/december-fest.css?v=1';
+  styles.href = '/atelier-v2/december-fest.css?v=2';
 
   let nextShow = Date.now();
   let timer;
