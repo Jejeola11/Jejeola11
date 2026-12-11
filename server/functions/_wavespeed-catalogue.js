@@ -1,6 +1,7 @@
 'use strict';
 const Ajv=require('ajv');
 const {safeCreditsFor}=require('./_packs');
+const {regularUsd}=require('./_wavespeed-image-pricing');
 const TYPES=new Set(['text-to-image','image-to-image','image-tools','upscale-image','image-effects','image-background-removal','image-object-removal','image-face-swap','text-to-video','image-to-video','reference-to-video','video-to-video','digital-human','video-extend','motion-control','upscale-video','video-tools','video-effects','video-object-removal','video-face-swap','video-background-removal','video-dubbing','audio-to-video']);
 let models,until=0;const details=new Map();
 const apiKey=()=>process.env.WAVESPEED_KEY||process.env.WAVESPEED_API_KEY;
@@ -38,6 +39,8 @@ async function quote(m,raw,{validate=true}={}){
   if(assetCount>14)throw Error('Select at most 14 assets.');
   if(require('./_gpt-pricing').imageModel(m.model_id))return {inputs:input,...require('./_gpt-pricing').imageQuote(m.model_id,input)};
  }
+ const regular=regularUsd(m.model_id,input);
+ if(regular!==null)return pricedInputs(input,regular);
  const response=await fetch('https://api.wavespeed.ai/api/v3/model/price',{
   method:'POST',headers:{Authorization:'Bearer '+apiKey(),'Content-Type':'application/json'},
   body:JSON.stringify({model_id:m.model_id,input}),signal:AbortSignal.timeout(45000)
@@ -53,8 +56,10 @@ async function quote(m,raw,{validate=true}={}){
   throw Error('A valid model quote is temporarily unavailable.');
  if(price.price===0)throw Error('Add the required reference media to calculate the generation price.');
  // Retail credits use the original price. Provider discounts remain backend savings.
- return {inputs:input,credits:safeCreditsFor(price.price),provider_usd:price.price,wavespeed_usd:price.price,pricing_source:'wavespeed',pricing_version:require('./_retail-pricing').VERSION};
-
+ return pricedInputs(input,price.price);
+}
+function pricedInputs(input,usd){
+ return {inputs:input,credits:safeCreditsFor(usd),provider_usd:usd,wavespeed_usd:usd,pricing_source:'wavespeed',pricing_version:require('./_retail-pricing').VERSION};
 }
 module.exports={catalogue,schema,pricing,quote,objectAt,apiKey,isFeatured};
 

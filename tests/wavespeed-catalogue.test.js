@@ -1,5 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const wave=require('../server/functions/_wavespeed-catalogue');
+const {creditTable}=require('../server/functions/_wavespeed-image-pricing');
 const packs=require('../server/functions/_packs');
 const {VIDEO_ROUTES}=require('../server/functions/_providers');
 const {validateModelInputs}=require('../server/functions/_video-inputs');
@@ -26,10 +27,10 @@ test('schema-backed pricing checks bounds, required images and regular price',as
  }finally{global.fetch=original}
 });
 
-test('featured GPT Image edits charge regular rates and preserve their own schema limits',async()=>{
+test('advanced GPT Image edits quote live regular rates and preserve their schema limits',async()=>{
  const model={model_id:'openai/gpt-image-2.6-sunburst/edit',api_schema:{api_schemas:[{type:'model_run',request_schema:{
   type:'object',additionalProperties:false,required:['prompt','images'],properties:{
-   prompt:{type:'string'},images:{type:'array',maxItems:16,items:{type:'string'}},
+   prompt:{type:'string'},images:{type:'array',maxItems:16,items:{type:'string'}},mask_image:{type:'string'},
    quality:{type:'string',default:'medium'},resolution:{type:'string',default:'1k'},background:{type:'string',default:'opaque'}
   }
  }}]}};
@@ -42,11 +43,37 @@ test('featured GPT Image edits charge regular rates and preserve their own schem
   return {ok:true,json:async()=>({code:200,data:{model_id,currency:'USD',price:.20,discounted_price:.18}})};
  };
  try{
-  const base={prompt:'Edit the scene',images:Array.from({length:16},(_,n)=>'https://example.com/'+n+'.png'),background:'transparent'};
+  const base={prompt:'Edit the scene',images:Array.from({length:16},(_,n)=>'https://example.com/'+n+'.png'),mask_image:'https://example.com/mask.png',background:'transparent'};
   assert.equal((await wave.quote(model,base)).credits,packs.safeCreditsFor(.20));
   await assert.rejects(wave.quote(model,{...base,images:[...base.images,'https://example.com/extra.png']}),/settings/);
   assert.equal(calls,1);
  }finally{global.fetch=original}
+});
+
+test('Nano Banana edit credit table matches submission for pending references and optional search',async()=>{
+ const id='google/nano-banana-3/edit';
+ const spec={
+  type:'object',additionalProperties:false,required:['prompt','images'],
+  properties:{
+   prompt:{type:'string'},images:{type:'array',maxItems:14,items:{type:'string'}},
+   aspect_ratio:{enum:['1:1','3:4']},resolution:{enum:['1k','2k','4k','8k'],default:'1k'},
+   enable_image_search:{type:'boolean',default:false}
+  }
+ };
+ const model={model_id:id,api_schema:{api_schemas:[{type:'model_run',request_schema:spec}]}};
+ const original=global.fetch;
+ global.fetch=async()=>assert.fail('Documented image pricing should not wait for an external quote');
+ try{
+  const table=creditTable(id,spec);
+  assert.deepEqual(table.fields,['resolution','enable_image_search','images']);
+  const images=[1,2,3,4].map(i=>'https://example.com/'+i+'.png');
+  const standard=await wave.quote(model,{prompt:'Create a portrait',images,aspect_ratio:'3:4'});
+  assert.ok(Math.abs(standard.provider_usd-.07)<1e-10);
+  assert.equal(standard.credits,table.amounts['["1k",false,4]']);
+  const withSearch=await wave.quote(model,{prompt:'Create a portrait',images,resolution:'2k',enable_image_search:true});
+  assert.ok(Math.abs(withSearch.provider_usd-.104)<1e-10);
+  assert.equal(withSearch.credits,table.amounts['["2k",true,4]']);
+ }finally{global.fetch=original;}
 });
 
 test('featured requests use one regular-price credit check and submit to WaveSpeed',async()=>{
@@ -67,9 +94,6 @@ test('featured requests use one regular-price credit check and submit to WaveSpe
  global.fetch=async(url,{body})=>{
   const request=JSON.parse(body);
   sent.push({url,request});
-  if(url.endsWith('/model/price'))return {ok:true,json:async()=>({code:200,data:{
-   model_id:model.model_id,price:.30,discounted_price:.27,currency:'USD'
-  }})};
   assert.equal(url,'https://api.wavespeed.ai/api/v3/'+model.model_id);
   return {ok:true,json:async()=>({code:200,data:{id:'layer-result'}})};
  };
@@ -86,7 +110,7 @@ test('featured requests use one regular-price credit check and submit to WaveSpe
   assert.equal(JSON.parse(submit.body).request_id,'ws:layer-result');
   assert.deepEqual(charged,[regular]);
   assert.equal(records[0].kind,'image');
-  assert.equal(sent.filter(item=>!item.url.endsWith('/model/price')).length,1);
+  assert.equal(sent.length,1);
   assert.deepEqual(sent.at(-1).request,{...request.inputs,resolution:'1k'});
  }finally{
   supabase.getUser=original.getUser;supabase.admin=original.admin;wave.catalogue=original.catalogue;global.fetch=original.fetch;

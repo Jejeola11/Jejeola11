@@ -15,7 +15,7 @@ const assert=require('node:assert/strict');
  window.setInterval=()=>0;
  let composer=fs.readFileSync('atelier-v2/create-composer.js','utf8');
  composer=composer.slice(0,composer.indexOf('(async()=>{try{const response=await fetch'))+
-  'window.__test={state,renderModels,select,inputs,attachAsset,renderCompleted};})();';
+  'window.__test={state,renderModels,select,inputs,attachAsset,renderCompleted,refreshQuote};})();';
  window.eval(composer);
  const {state,select,inputs,attachAsset,renderModels,renderCompleted}=window.__test;
  const modes=[
@@ -72,6 +72,53 @@ const assert=require('node:assert/strict');
  renderCompleted(result,{kind:'image',url:state.assets[0].url,urls:[state.assets[0].url,state.assets[1].url]});
  assert.equal(result.querySelectorAll('img').length,2);
  assert.equal(result.querySelectorAll('.generation-download').length,2);
+ const {creditTable}=require('../server/functions/_wavespeed-image-pricing');
+ const edit={
+  id:'google/nano-banana-3/edit',type:'image-to-image',featured:true,
+  schema:{properties:{
+   images:{type:'array',maxItems:14},mask_image:{type:'string'},prompt:{type:'string'},
+   resolution:{type:'string',enum:['1k','2k','4k','8k'],default:'1k'},enable_image_search:{type:'boolean',default:false}
+  },required:['prompt','images']}
+ };
+ edit.imageCredits=creditTable(edit.id,edit.schema);
+ state.models.push(edit);
+ state.historyReady=true;
+ const session={access_token:'test-token',user:{id:'test'}};
+ window.Fuse.client=async()=>({auth:{getSession:async()=>({data:{session}})}});
+ window.FuseExplore={session:async()=>session};
+ state.assets.push({id:'upload',kind:'image',name:'New upload',file:new window.File(['test'],'new.png',{type:'image/png'})});
+ select(edit);
+ assert.equal(d.querySelector('#composerMedia').hidden,true);
+ assert.equal(d.querySelector('#assetOpen').hidden,false);
+ assert.match(d.querySelector('#modelSettings details').textContent,/Edit mask · Optional/);
+ assert.equal(d.querySelector('#modelSettings details').open,false);
+ assert.ok(attachAsset(state.assets[0]));
+ assert.ok(attachAsset(state.assets[1]));
+ assert.ok(attachAsset(state.assets.at(-1)));
+ d.querySelector('#createPrompt').value='Use three image references';
+ window.__test.refreshQuote();
+ assert.equal(d.querySelector('#createSend').textContent,'✦ 3');
+ let finishUpload;
+ const delayedUpload=new Promise(resolve=>{finishUpload=resolve});
+ window.uploadFuseCreateReference=()=>delayedUpload;
+ const submitted=[];
+ window.fetch=async(url,options)=>{
+  if(url.startsWith('/api/job-status'))return {ok:true,json:async()=>({status:'processing'})};
+  assert.equal(url,'/api/wavespeed-run');
+  const request=JSON.parse(options.body);
+  assert.equal(request.quote,undefined);
+  submitted.push(request);
+  return {ok:true,json:async()=>({request_id:'ws:test-image'})};
+ };
+ const submission=d.querySelector('#createSend').onclick();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(d.querySelector('#composerUploadStatus').textContent,/Uploading 1 reference/);
+ assert.equal(submitted.length,0);
+ finishUpload('https://cdn.example.com/upload.png');
+ await submission;
+ assert.equal(submitted.length,1);
+ assert.equal(submitted[0].accepted_credits,3);
+ assert.deepEqual(submitted[0].inputs.images,['https://cdn.example.com/first.png','https://cdn.example.com/last.png','https://cdn.example.com/upload.png']);
  await window.happyDOM.abort();
- console.log('PASS: featured models, mode search, optional prompts, layer controls, exact video asset roles and layer downloads');
+ console.log('PASS: featured modes, exact media roles, layer downloads, instant edit credits, advanced mask, and one-tap generation with a pending upload');
 })().catch(error=>{console.error(error);process.exitCode=1;});
