@@ -280,7 +280,7 @@ async function wsSubmit(model, body, trackUncertainty=false) {
 
 async function wsPoll(id) {
   const res = await fetch(`${WS_BASE}/predictions/${id}/result`, {
-    headers: { Authorization: `Bearer ${process.env.WAVESPEED_KEY}` },
+    headers: { Authorization: `Bearer ${process.env.WAVESPEED_KEY||process.env.WAVESPEED_API_KEY}` },
   });
   const j = await res.json().catch(() => ({}));
   const d = j.data || {};

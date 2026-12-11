@@ -112,3 +112,9 @@ body[data-page=create] .fuse-credit-notice{display:none!important}
 #assetPages button{padding:7px 12px;border:1px solid #315456;border-radius:16px;background:#123236;color:#fff;cursor:pointer}
 #assetPages button:disabled{opacity:.45;cursor:default}
 #assetPageNumber{color:#b6cbc5;font-size:13px}
+
+.featured-media .composer-media-slot{min-height:52px;padding:7px 6px}
+.featured-media .composer-media-slot strong{text-align:center}
+.featured-setting-range{max-width:40%;accent-color:#dfff92}
+.generation-file+.generation-file{margin-top:16px}
+#createPrompt[hidden]{display:none}

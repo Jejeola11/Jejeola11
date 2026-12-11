@@ -26,6 +26,7 @@ const path = require('path');
 const MUAPI_BASE = 'https://api.muapi.ai/api/v1';
 const MUAPI_SUB_SEP = '::sub::';
 const ASPECT_RATIO = { '1:1': 1, '9:16': 9 / 16, '4:5': 4 / 5, '3:4': 3 / 4, '16:9': 16 / 9 };
+const IS_LAYER_JOB = job => job.model === 'google/nano-banana-3/layer-decomposition';
 
 // GPT Image 2 only has 3 fixed native sizes, so an aspect like 4:5 comes back
 // as the closest one (2:3 portrait) instead — center-crop it down to the
@@ -95,6 +96,7 @@ exports.handler = async (event) => {
 
   const isTextKind = job.kind === 'chat' || job.kind === 'flyer-brief' || job.kind === 'video-edit-brief' || job.kind === 'flyer-suggest-layers' || job.kind === 'flyer-spec';
   if (job.status === 'completed') {
+    if (IS_LAYER_JOB(job) && Array.isArray(job.meta?.output_urls)) return json(200, { status: 'completed', url: job.output_url, urls: job.meta.output_urls });
     return isTextKind ? json(200, { status: 'completed', text: job.output_text }) : json(200, { status: 'completed', url: job.output_url });
   }
   if (job.status === 'failed') {
@@ -239,6 +241,20 @@ exports.handler = async (event) => {
   try { r = await pollAny(id, {db,userId:user.id,model:job.model}); } catch (e) { return json(200, { status: 'processing' }); }
 
   if (r.status === 'completed') {
+    if (IS_LAYER_JOB(job) && id.startsWith('ws:')) {
+      const outputs = Array.isArray(r.raw?.outputs) ? r.raw.outputs : [];
+      const urls = [...new Set(outputs.map(output => typeof output === 'string' ? output : output?.url)
+        .filter(url => typeof url === 'string' && /^https:\/\//.test(url)))].slice(0, 6);
+      if (!urls.length) return json(200, { status: 'processing' });
+      const {data: completed, error} = await db.from('jobs').update({status:'completed',output_url:urls[0],meta:{...job.meta,output_urls:urls}})
+        .eq('request_id', id).eq('status','processing').select('request_id').maybeSingle();
+      if (error) return json(500,{error:'Could not save the generated layers.'});
+      if (completed) await db.from('generations').insert(urls.map((url, index) => ({
+        user_id:user.id,type:'image',model:job.model,prompt:(job.prompt||'Separate layers')+' · Layer '+(index+1),
+        aspect:job.aspect,output_url:url,credits_spent:index===0?job.credits:0
+      })));
+      return json(200,{status:'completed',url:urls[0],urls});
+    }
     let url = r.url;
     if (!url) return json(200, { status: 'processing' });
     if ((job.kind === 'flyer-hero' || job.kind === 'flyer-composite') && job.aspect) url = await fixFlyerAspect(db, user.id, url, job.aspect);

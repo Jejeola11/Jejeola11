@@ -8,7 +8,7 @@ exports.handler=async event=>{
  if(typeof body?.model==='string'&&body.model.startsWith('sand/magi-2/'))return require('./_higgsfield-jobs').run(event,body,user);
  try{
   const m=(await wave.catalogue()).find(m=>m.model_id===body.model);if(!m)return json(400,{error:'Choose a supported image or video model.'});
-  const quoteInputs={...(body.inputs||{})};const gpt=require('./_openai-direct').imageModel(m.model_id);const background=gpt?quoteInputs.background:undefined;
+  const quoteInputs={...(body.inputs||{})};const gpt=!wave.isFeatured(m.model_id)&&require('./_openai-direct').imageModel(m.model_id);const background=gpt?quoteInputs.background:undefined;
   if(gpt&&background!==undefined&&!['auto','opaque','transparent'].includes(background))return json(400,{error:'Choose a supported background.'});
   if(gpt&&!wave.schema(m).properties?.background)delete quoteInputs.background;
   const priced=await wave.quote(m,quoteInputs,{validate:body.quote!==true});
