@@ -69,10 +69,16 @@ dialog.fuse-december-fest::backdrop {
 }
 .fuse-december-fest .fuse-fest-highlights {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: flex-start;
-  gap: 8px;
+  gap: clamp(6px, 2.4cqw, 10px);
   margin-top: 9px;
+}
+.fuse-december-fest .fuse-fest-plus {
+  flex: none;
+  width: clamp(12px, 4.2cqw, 18px);
+  height: clamp(12px, 4.2cqw, 18px);
+  color: #f2fbaa;
 }
 .fuse-december-fest .fuse-fest-details h2,
 .fuse-december-fest .fuse-fest-details h3 {
@@ -90,6 +96,7 @@ dialog.fuse-december-fest::backdrop {
 .fuse-december-fest .fuse-fest-details h3 {
   margin: 0;
   width: fit-content;
+  text-align: center;
   font-size: clamp(12px, 4.2cqw, 18px);
   font-weight: 700;
   line-height: 1.15;

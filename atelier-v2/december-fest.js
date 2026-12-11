@@ -37,6 +37,9 @@
       <p class="fuse-fest-subtitle">Get Access to All Academy Course with ${membership.credits} Monthly Fuse Credits.</p>
       <div class="fuse-fest-highlights">
         <h3>7 Academy Courses</h3>
+        <svg class="fuse-fest-plus" width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="plus">
+          <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
         <h3>${membership.credits} Fuse Credits</h3>
       </div>
       <a class="fuse-fest-academy" href="/atelier-v2/learn.html?from=fest">See Academy for all courses</a>
@@ -46,7 +49,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = '/atelier-v2/december-fest.css?v=5';
+  styles.href = '/atelier-v2/december-fest.css?v=6';
 
   const browsingAcademy = page === 'learn.html' && query.get('from') === 'fest';
   let nextShow = Date.now() + (browsingAcademy ? repeatMs : 0);
