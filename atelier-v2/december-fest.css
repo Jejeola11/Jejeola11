@@ -1,0 +1,151 @@
+html:has(.fuse-december-fest[open]) {
+  overflow: hidden;
+}
+
+dialog.fuse-december-fest {
+  --fest-silver: linear-gradient(134deg, #fcffff, #76888d 29%, #fff 45%, #96a6ab 60%, #f7fcff);
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  width: min(440px, 92vw);
+  width: min(440px, 92vw, calc((100dvh - 28px) * .75));
+  margin: auto;
+  max-width: none;
+  max-height: none;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  overflow: hidden;
+  color: #fff;
+  border: 2px solid #e2b66a;
+  border-color: transparent;
+  border-radius: 24px;
+  background:
+    linear-gradient(147deg, #01080a, #07262a 68%, #000c0e) padding-box,
+    conic-gradient(from 24deg, #fdfefe 0%, #969fab 9%, #fff 15%, #fcc563 24%, #b36b24 34%, #ffefbd 44%, #fa3638 55%, #8f101e 65%, #eeeef7 75%, #72858b 85%, #aff4e5 93%, #fdfefe 100%) border-box;
+  box-shadow: -4px 0 25px #b7e1e83d, 4px 0 27px #f6293a42, 0 -4px 20px #ffe1a952, 0 15px 48px #0009;
+  font-family: Montserrat, Arial, sans-serif;
+  container-type: inline-size;
+}
+dialog.fuse-december-fest[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog.fuse-december-fest::backdrop {
+  background: #00080acc;
+}
+.fuse-december-fest .fuse-fest-flyer {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 4;
+  max-height: 60%;
+  flex: 0 0 auto;
+  object-fit: contain;
+  background: #fff;
+}
+.fuse-december-fest .fuse-fest-close {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: #fff;
+  border: 1px solid #d9e6e9;
+  border-radius: 50%;
+  background: #041719ef;
+  cursor: pointer;
+}
+.fuse-december-fest .fuse-fest-details {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 12px 3px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fuse-december-fest .fuse-fest-details h2 {
+  margin: 0 0 5px;
+  color: #fff3d5;
+  font-size: clamp(15px, 4.6cqw, 21px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  text-align: center;
+}
+.fuse-december-fest .fuse-fest-details ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(3, auto);
+  grid-template-columns: 1.13fr 1fr;
+  column-gap: 9px;
+  row-gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fuse-december-fest .fuse-fest-details li {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  color: #fff;
+  font-size: clamp(10px, 3.1cqw, 13px);
+  font-weight: 500;
+  line-height: 1.17;
+}
+.fuse-december-fest .fuse-fest-details li::before {
+  content: "✓";
+  flex: none;
+  color: #ffdc9f;
+  font-weight: 700;
+}
+.fuse-december-fest .fuse-fest-details p {
+  margin: 6px 0 0;
+  color: #eefbfa;
+  font-size: clamp(10px, 3.25cqw, 14px);
+  line-height: 1.15;
+  text-align: center;
+}
+.fuse-december-fest .fuse-fest-details strong {
+  color: #ffda93;
+}
+.fuse-december-fest .fuse-fest-cta {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  min-height: 44px;
+  margin: 4px 10px 9px;
+  padding: 3px 6px;
+  border: 2px solid transparent;
+  border-radius: 13px;
+  background:
+    linear-gradient(169deg, #f34a51 0%, #c50d24 42%, #941024 100%) padding-box,
+    var(--fest-silver) border-box;
+  box-shadow: inset 0 1px 0 #fff6, 0 3px 12px #f7203738;
+  color: #fff;
+  font-size: clamp(13px, 4.1cqw, 18px);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  text-shadow: 0 1px 2px #620e18;
+}
+.fuse-december-fest .fuse-fest-close:focus-visible,
+.fuse-december-fest .fuse-fest-cta:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  dialog.fuse-december-fest {
+    width: min(440px, 90vw);
+    height: min(92dvh, 520px);
+    aspect-ratio: auto;
+  }
+  .fuse-december-fest .fuse-fest-flyer {
+    max-height: 48%;
+    background: #fff;
+  }
+}
