@@ -38,7 +38,7 @@ dialog.fuse-december-fest::backdrop {
   width: 100%;
   height: auto;
   aspect-ratio: 5 / 4;
-  max-height: 51%;
+  max-height: min(48%, calc(100% - 224px));
   flex: 0 0 auto;
   object-fit: contain;
   background: #fff;

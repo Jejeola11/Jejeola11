@@ -52,7 +52,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = '/atelier-v2/december-fest.css?v=2';
+  styles.href = '/atelier-v2/december-fest.css?v=3';
 
   let nextShow = Date.now();
   let timer;
