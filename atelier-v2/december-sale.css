@@ -1,19 +1,4 @@
-.academy-sale[hidden], [data-december-sale][hidden], [data-academy-regular][hidden] {
+[data-december-sale][hidden], [data-academy-regular][hidden] {
   display: none !important;
 }
-.academy-sale {
-  max-width: 64rem;
-  margin: .75rem auto;
-  padding: .85rem 1rem;
-  border: 1px solid #b3ca75;
-  border-radius: 14px;
-  background: #0a2728;
-  color: #f5fff5;
-  font-size: .875rem;
-  line-height: 1.5;
-}
-.academy-sale strong { color: #e4ff9c; }
-.academy-sale nav { display: flex; flex-wrap: wrap; gap: .35rem 1.15rem; margin-top: .35rem; }
-.academy-sale a { color: #e4ff9c; text-decoration: underline; text-underline-offset: .16em; }
-.academy-sale a:focus-visible { outline: 2px solid #e4ff9c; outline-offset: 3px; }
 .academy-sale-note { font-weight: 600; }
