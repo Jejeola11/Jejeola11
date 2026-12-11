@@ -35,26 +35,21 @@
     <div class="fuse-fest-details">
       <h2>What's inside the Fest</h2>
       <p class="fuse-fest-subtitle">Get Access to All Academy Course with ${membership.credits} Monthly Fuse Credits.</p>
-      <h3>Courses included</h3>
-      <ul>
-        <li>Create &amp; Monetize Viral AI Influencers</li>
-        <li>14-Day AI Video Client Challenge</li>
-        <li>The Money Engine System</li>
-        <li>Zero To First 10 Million With AI Video (Ebook)</li>
-        <li>AI UGC &amp; Influencer</li>
-        <li>Landing Page Design</li>
-        <li>Design &amp; Flyers</li>
-        <li><strong>${membership.credits} Fuse Credits</strong></li>
-      </ul>
+      <div class="fuse-fest-highlights">
+        <h3>7 Academy Courses</h3>
+        <h3>${membership.credits} Fuse Credits</h3>
+      </div>
+      <a class="fuse-fest-academy" href="/atelier-v2/learn.html?from=fest">See Academy for all courses</a>
     </div>
     <a class="fuse-fest-cta" href="/atelier-v2/learn.html?${checkout}">Get Package For ${naira(membership.amount)}</a>
   `;
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = '/atelier-v2/december-fest.css?v=4';
+  styles.href = '/atelier-v2/december-fest.css?v=5';
 
-  let nextShow = Date.now();
+  const browsingAcademy = page === 'learn.html' && query.get('from') === 'fest';
+  let nextShow = Date.now() + (browsingAcademy ? repeatMs : 0);
   let timer;
 
   function schedule(delay) {
@@ -75,7 +70,7 @@
       schedule(retryMs);
       return;
     }
-    dialog.querySelector('.fuse-fest-details').scrollTop = 0;
+    dialog.scrollTop = 0;
     dialog.showModal();
   }
 

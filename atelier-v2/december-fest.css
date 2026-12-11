@@ -11,10 +11,11 @@ dialog.fuse-december-fest {
   width: min(440px, 92vw, calc((100dvh - 28px) * .75));
   margin: auto;
   max-width: none;
-  max-height: none;
-  aspect-ratio: 3 / 4;
+  max-height: calc(100vh - 28px);
+  max-height: calc(100dvh - 28px);
   padding: 0;
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
   color: #fff;
   border: 2px solid #e2b66a;
   border-color: transparent;
@@ -27,8 +28,7 @@ dialog.fuse-december-fest {
   container-type: inline-size;
 }
 dialog.fuse-december-fest[open] {
-  display: flex;
-  flex-direction: column;
+  display: block;
 }
 dialog.fuse-december-fest::backdrop {
   background: #00080acc;
@@ -38,10 +38,6 @@ dialog.fuse-december-fest::backdrop {
   width: 100%;
   height: auto;
   aspect-ratio: 5 / 4;
-  max-height: min(48%, calc(100% - 245px));
-  flex: 0 0 auto;
-  object-fit: contain;
-  background: #fff;
 }
 .fuse-december-fest .fuse-fest-close {
   position: absolute;
@@ -60,11 +56,7 @@ dialog.fuse-december-fest::backdrop {
   cursor: pointer;
 }
 .fuse-december-fest .fuse-fest-details {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 7px 12px 3px;
-  overflow: auto;
-  overscroll-behavior: contain;
+  padding: 10px 12px 0;
 }
 .fuse-december-fest .fuse-fest-details h2 {
   margin: 0 0 5px;
@@ -75,32 +67,12 @@ dialog.fuse-december-fest::backdrop {
   letter-spacing: -.02em;
   text-align: center;
 }
-.fuse-december-fest .fuse-fest-details ul {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(4, auto);
-  grid-template-columns: 1.13fr 1fr;
-  column-gap: 9px;
-  row-gap: 3px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.fuse-december-fest .fuse-fest-details li {
+.fuse-december-fest .fuse-fest-highlights {
   display: flex;
-  align-items: baseline;
-  gap: 5px;
-  min-width: 0;
-  color: #fff;
-  font-size: clamp(10px, 3.1cqw, 13px);
-  font-weight: 500;
-  line-height: 1.17;
-}
-.fuse-december-fest .fuse-fest-details li::before {
-  content: "✓";
-  flex: none;
-  color: #ffdc9f;
-  font-weight: 700;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 9px;
 }
 .fuse-december-fest .fuse-fest-details h2,
 .fuse-december-fest .fuse-fest-details h3 {
@@ -116,9 +88,9 @@ dialog.fuse-december-fest::backdrop {
   text-align: center;
 }
 .fuse-december-fest .fuse-fest-details h3 {
-  margin: 0 0 5px;
+  margin: 0;
   width: fit-content;
-  font-size: clamp(11px, 3.35cqw, 14px);
+  font-size: clamp(12px, 4.2cqw, 18px);
   font-weight: 700;
   line-height: 1.15;
 }
@@ -129,15 +101,24 @@ dialog.fuse-december-fest::backdrop {
   margin-top: 3px;
   background: var(--fest-silver);
 }
-.fuse-december-fest .fuse-fest-details strong {
-  color: #ffda93;
+.fuse-december-fest .fuse-fest-academy {
+  display: grid;
+  place-items: center;
+  width: fit-content;
+  min-height: 30px;
+  margin: 2px auto 0;
+  color: #fff1a3;
+  font-size: clamp(11px, 3.4cqw, 14px);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .fuse-december-fest .fuse-fest-cta {
   display: grid;
   place-items: center;
-  flex: 0 0 auto;
   min-height: 44px;
-  margin: 4px 10px 9px;
+  margin: 2px 10px 9px;
   padding: 3px 6px;
   border: 2px solid transparent;
   border-radius: 13px;
@@ -154,6 +135,7 @@ dialog.fuse-december-fest::backdrop {
   text-shadow: 0 1px 2px #620e18;
 }
 .fuse-december-fest .fuse-fest-close:focus-visible,
+.fuse-december-fest .fuse-fest-academy:focus-visible,
 .fuse-december-fest .fuse-fest-cta:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
@@ -161,11 +143,5 @@ dialog.fuse-december-fest::backdrop {
 @media (max-height: 520px) and (orientation: landscape) {
   dialog.fuse-december-fest {
     width: min(440px, 90vw);
-    height: min(92dvh, 520px);
-    aspect-ratio: auto;
-  }
-  .fuse-december-fest .fuse-fest-flyer {
-    max-height: 48%;
-    background: #fff;
   }
 }
