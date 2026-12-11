@@ -11,6 +11,10 @@
       summary:'Choose an audience and personality, then create two consistent AI influencer variations.',
       task:'Create two AI influencer variations and submit both.'
     },
+    'influencer-consistent-virtual-shoots':{
+      summary:'Use your character sheet to create a virtual shoot that keeps your influencer recognizable across different shots.',
+      task:'Create three shots from one virtual shoot. Vary the pose or framing while keeping the character and outfit consistent. Share the three shots in the course WhatsApp group.'
+    },
     'influencer-m2':{
       summary:'Spot a strong video idea, remix it with your own character in Fuse Scene Remix, and produce your first remix video.',
       task:'Create your first AI remix video and submit it.'

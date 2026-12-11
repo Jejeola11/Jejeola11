@@ -4,7 +4,8 @@ const OWNER_EMAIL='riadigitals0@gmail.com';
 // Module order is independent of the stable keys used to store recordings.
 const MODULES=[
   {key:'influencer-character-foundation',title:'CHARACTER FOUNDATION'},
-  {key:'influencer-m1',title:'FOUNDATION & CHARACTER'},
+  {key:'influencer-m1',title:'CHARACTER FOUNDATION 2.0'},
+  {key:'influencer-consistent-virtual-shoots',title:'CREATE CONSISTENT VIRTUAL SHOOTS'},
   {key:'influencer-m2',title:'SPOT IT. REMIX IT.'}
 ];
 
