@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // POST /.netlify/functions/prompt-gen
 // Charged "Avatar Prompt Generator": turns a few choices into a strong,
 // consistent-character prompt. Costs 1 credit (near-zero cost to us = profit).
@@ -18,7 +19,7 @@ exports.handler = async (event) => {
   if (!subject && !hasFields) return json(400, { error: 'Pick a few options or type a subject.' });
 
   const db = admin();
-  const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: PROMPT_COST });
+  const { data: balance } = await wallet.spend(db,user.id,PROMPT_COST);
   if (balance === null) return json(402, { error: 'Not enough credits.', code: 'NO_CREDITS' });
 
   // Assemble a strong, consistent-character prompt from the chosen fragments.

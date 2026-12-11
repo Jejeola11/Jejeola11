@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/flyer-hero   (Flyer Studio — generate hero visual)
 // Body: { project_id, prompt, aspect, reference_image_urls?, reference_roles? }
@@ -73,6 +74,7 @@ function buildRoleMapping(refs, rolesByUrl) {
 }
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   let db, user, cost = 0;
   try {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
@@ -146,7 +148,7 @@ exports.handler = async (event) => {
     if(body.quote===true)return json(200,{credits:cost});
     if(body.accepted_credits!==cost)return json(409,{error:'Review the updated GPT credit quote.',credits:cost});
     if(!projectId){const {data:newProj,error}=await db.from('flyer_projects').insert({user_id:user.id,brief:prompt,reference_image_urls:referenceImageUrls,aspect}).select().single();if(error)throw error;projectId=newProj.id;}
-    const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+    const { data: balance } = await wallet.spend(db,user.id,cost,debitId);
     if (balance === null) return json(402, { error: 'Not enough credits.', need: cost, code: 'NO_CREDITS' });
 
     // Re-hosting on MuAPI's CDN happens concurrently inside this one function
@@ -204,10 +206,10 @@ exports.handler = async (event) => {
     }
     if (!id) throw new Error('Engine did not start the job');
 
-    await db.from('jobs').insert({ request_id: id, user_id: user.id, kind: 'flyer-hero', model, prompt, aspect, credits: cost, status: 'processing', project_id: projectId });
+    await db.from('jobs').insert({ credit_debit_id: debitId, request_id: id, user_id: user.id, kind: 'flyer-hero', model, prompt, aspect, credits: cost, status: 'processing', project_id: projectId });
     return json(200, { request_id: id, credits: balance, project_id: projectId });
   } catch (e) {
-    try { if (db && user && cost && !e.uncertain) await require('./_openai-direct').refund(db,user.id,cost); } catch (_) {}
+    try { if (db && user && cost && !e.uncertain) await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
     return json(502, { error: (e && e.message) || 'Could not start generation', refunded: e.uncertain ? 0 : cost });
   }
 };

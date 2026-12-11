@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/omni-video-edit   (Omni Studio — Gemini Omni Video Edit)
 // Video-to-video editing: restyle/relight/swap subjects/rewrite scenes from up
@@ -33,6 +34,7 @@ function muapiError(j, status) {
 }
 
 const legacyHandler = async (event) => {
+  const debitId=wallet.newDebit();
   try {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
     const user = await getUser(event);
@@ -56,7 +58,7 @@ const legacyHandler = async (event) => {
 
     const cost = VIDEO_MODELS[MODEL];
     const db = admin();
-    const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+    const { data: balance } = await wallet.spend(db,user.id,cost,debitId);
     if (balance === null) return json(402, { error: 'Not enough credits.', code: 'NO_CREDITS' });
 
     try {
@@ -74,12 +76,12 @@ const legacyHandler = async (event) => {
       const id = j.request_id || j.id;
       if (!id) throw new Error('Engine did not start the job');
 
-      await db.from('jobs').insert({ request_id: id, user_id: user.id, kind: 'video', model: MODEL, prompt, aspect: '9:16', credits: cost, status: 'processing' });
+      await db.from('jobs').insert({ credit_debit_id: debitId, request_id: id, user_id: user.id, kind: 'video', model: MODEL, prompt, aspect: '9:16', credits: cost, status: 'processing' });
       return json(200, { request_id: id, credits: balance });
     } catch (e) {
       const msg = e.message || 'Could not start the edit';
-      try { await db.rpc('add_credits', { uid: user.id, amount: cost, why: 'refund' }); } catch (_) {}
-      try { await db.from('jobs').insert({ request_id: 'failed-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), user_id: user.id, kind: 'video', model: MODEL, prompt, aspect: '9:16', credits: cost, status: 'failed', error_message: msg }); } catch (_) {}
+      try { await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
+      try { await db.from('jobs').insert({ credit_debit_id: debitId, request_id: 'failed-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), user_id: user.id, kind: 'video', model: MODEL, prompt, aspect: '9:16', credits: cost, status: 'failed', error_message: msg }); } catch (_) {}
       return json(502, { error: msg, refunded: cost });
     }
   } catch (fatal) {

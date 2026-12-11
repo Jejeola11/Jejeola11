@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // POST /api/client-discover
 // SerpApi-only V1: Google Maps discovery + fresh "why now" research + founder/contact enrichment.
 // Designed to return only the five strongest prospects with source-backed facts.
@@ -473,6 +474,7 @@ async function finishEnrichment(x,skill,location,niche,key,ai){
   return {...x,contact,founder,signal,funding,niche_verified:nicheVerified,decision_maker_verified:decisionMakerVerified,offer,gap,whyNow,readiness:verified?(funding.qualifies?'strong':'research_verified'):'rejected',verified,score,sources:unique,firecrawl_used:firecrawl.enabled()};
 }
 exports.handler=async(event)=>{
+  const debitId=wallet.newDebit();
   let charged=false,chargedDb=null,chargedUser=null,chargedCredits=0;
   try{
     if(event.httpMethod!=='POST')return json(405,{error:'Method not allowed'});
@@ -494,7 +496,7 @@ exports.handler=async(event)=>{
     const existingKeys=new Set((existingQ.data||[]).map(savedProspectKey));
     const agentOffer=clean(body.offer,300)||clean(profile.profile_json&&profile.profile_json.work,300)||skill;
     const agentPrice=clean(body.starter_price,100)||clean(profile.profile_json&&profile.profile_json.price,100)||'';
-    const {data:balance,error:spendError}=await db.rpc('spend_credits',{uid:user.id,amount:credits});
+    const {data:balance,error:spendError}=await wallet.spend(db,user.id,credits,debitId);
     if(spendError)throw spendError;
     if(balance===null)return json(402,{error:'You need '+credits+' credits to research '+returnCount+' prospects.',code:'NO_CREDITS'});
     charged=true;chargedDb=db;chargedUser=user.id;chargedCredits=credits;
@@ -507,7 +509,7 @@ exports.handler=async(event)=>{
       profile_snapshot:{memory_summary:profile.memory_summary||'',profile_json:profile.profile_json||{},portfolio_urls:profile.portfolio_urls||[]},
       status:'processing',requested_at:new Date().toISOString()
     }).select('id').single();
-    if(request.error){await db.rpc('add_credits',{uid:user.id,amount:credits,why:'client_discovery_refund'});charged=false;throw request.error}
+    if(request.error){await wallet.refund(db,user.id,credits,debitId);charged=false;throw request.error}
 
     const baseMapRows=[...(await mapSearch(niche,location,key)),...(await webSearchCandidates(niche,location))];
     const aiResearch=await openAIResearchBatch({skill,niche,location,offer:agentOffer,candidates:baseMapRows});
@@ -581,7 +583,7 @@ exports.handler=async(event)=>{
       if(ins.error)throw ins.error;inserted=ins.data||[];
     }
     const refund=Math.max(0,credits-Math.ceil((inserted.length/returnCount)*credits));
-    if(refund){await db.rpc('add_credits',{uid:user.id,amount:refund,why:'client_discovery_partial_refund'})}
+    if(refund){await wallet.refund(db,user.id,refund,debitId)}
     charged=false;
     await db.from('client_research_requests').update({status:'completed',result_count:inserted.length,credits_refunded:refund,processed_at:new Date().toISOString()}).eq('id',request.data.id);
     await db.from('client_activities').insert({
@@ -598,7 +600,7 @@ exports.handler=async(event)=>{
     });
   }catch(e){
     if(charged&&chargedDb&&chargedUser&&chargedCredits){
-      try{await chargedDb.rpc('add_credits',{uid:chargedUser,amount:chargedCredits,why:'client_discovery_refund'})}catch(_){}
+      try{await wallet.refund(chargedDb,chargedUser,chargedCredits,debitId)}catch(_){}
     }
     console.error('[client-discover]',e);
     return json(500,{error:e&&e.message||'Could not research prospects right now.'});

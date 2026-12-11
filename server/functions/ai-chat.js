@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/ai-chat   (Fuse Reactor — multi-AI text hub)
 // Auth required. Body: { model, prompt, images }
@@ -13,6 +14,7 @@ const { REACTOR_COST, canUseFree } = require('./_packs');
 const { hasWaveSpeed, encodeModelImage, triggerTextWorker } = require('./_providers');
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
 
 
@@ -42,7 +44,7 @@ exports.handler = async (event) => {
   }
 
   const db = admin();
-  const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+  const { data: balance } = await wallet.spend(db,user.id,cost,debitId);
   if (balance === null) return json(402, { error: 'Not enough credits.', code: 'NO_CREDITS' });
 
   try {
@@ -54,13 +56,14 @@ exports.handler = async (event) => {
     const submission=directGPT?await require('./_openai-direct').submitText({prompt,imageUrl:images[0],model}):null;
     const id=submission?.requestId||'wsllm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
     await db.from('jobs').insert({
+      credit_debit_id: debitId,
       request_id: id, user_id: user.id, kind: 'chat', model: encodeModelImage(model, images[0]), prompt, credits: cost,
       status: submission?.completed?'completed':'processing',...(submission?.completed?{output_text:submission.text}:{}),meta:directGPT?{provider:submission.provider,pricing_version:require('./_gpt-pricing').POLICY.version,provider_usd_quote:priced.provider_usd,pricing_source:'wavespeed'}:undefined,
     });
     if(!directGPT)triggerTextWorker(id);
     return json(200, { request_id: id, credits: balance });
   } catch (e) {
-    if(!e.uncertain)await require('./_openai-direct').refund(db,user.id,cost);
+    if(!e.uncertain)await wallet.refund(db,user.id,cost,debitId);
     return json(502, { error: e.message || 'AI failed', refunded: e.uncertain ? 0 : cost });
   }
 };

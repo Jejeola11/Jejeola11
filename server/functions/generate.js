@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/generate
 // Auth required (Supabase Bearer token). Flow:
@@ -105,6 +106,7 @@ async function falImg2Img({ prompt, image_url, aspect }) {
 }
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   try {
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
 
@@ -182,7 +184,7 @@ exports.handler = async (event) => {
   const db = admin();
 
   // 1) Spend credits atomically (returns null if not enough).
-  const { data: balance, error: spendErr } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+  const { data: balance, error: spendErr } = await wallet.spend(db,user.id,cost,debitId);
   if (spendErr) return json(500, { error: 'Could not check your credits.' });
   if (balance === null) return json(402, { error: 'Not enough credits.', need: cost, code: 'NO_CREDITS' });
 
@@ -209,7 +211,7 @@ exports.handler = async (event) => {
           if (upErr) throw new Error('Storage upload failed: ' + upErr.message);
           const url = db.storage.from('avatars').getPublicUrl(path).data.publicUrl;
           const reqId = 'g-img:' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-          await db.from('jobs').insert({ request_id: reqId, user_id: user.id, kind: 'image', model, prompt, aspect, credits: cost, status: 'completed', output_url: url });
+          await db.from('jobs').insert({ credit_debit_id: debitId, request_id: reqId, user_id: user.id, kind: 'image', model, prompt, aspect, credits: cost, status: 'completed', output_url: url });
           await db.from('generations').insert({ user_id: user.id, type: 'image', model, prompt, aspect, output_url: url, credits_spent: cost });
           return json(200, { request_ids: [reqId], request_id: reqId, credits: balance, watermark: plan === 'free' && !isAdmin });
         }
@@ -256,20 +258,20 @@ exports.handler = async (event) => {
     // Surface the real engine error (e.g. a param the model rejected) instead of
     // a generic message — critical for spotting a genuinely broken model fast.
     if (!ids.length) {
-      if(uncertainSubmissions){const known=(count-uncertainSubmissions)*perCredits;if(known>0)await require('./_openai-direct').refund(db,user.id,known);firstError=firstError||new Error('OpenAI submission needs checking. Do not resubmit.');firstError.uncertain=true;}
+      if(uncertainSubmissions){const known=(count-uncertainSubmissions)*perCredits;if(known>0)await wallet.refund(db,user.id,known,debitId);firstError=firstError||new Error('OpenAI submission needs checking. Do not resubmit.');firstError.uncertain=true;}
       throw firstError || new Error('Engine did not start the job');
     }
 
-    const rows = ids.map((id) => ({ request_id: id, user_id: user.id, kind: 'image', model, prompt, aspect, credits: perCredits, status: 'processing' }));
+    const rows = ids.map((id) => ({ credit_debit_id: debitId, request_id: id, user_id: user.id, kind: 'image', model, prompt, aspect, credits: perCredits, status: 'processing' }));
     await db.from('jobs').insert(rows);
 
     // Refund any submissions that failed to start.
     const refund = (count - ids.length - uncertainSubmissions) * perCredits;
-    if (refund > 0) await require('./_openai-direct').refund(db,user.id,refund);
+    if (refund > 0) await wallet.refund(db,user.id,refund,debitId);
 
     return json(200, { request_ids: ids, request_id: ids[0], credits: balance + refund, watermark: plan === 'free' && !isAdmin });
   } catch (e) {
-    try { if (db && user && cost && !e.uncertain) await require('./_openai-direct').refund(db,user.id,cost); } catch (_) {}
+    try { if (db && user && cost && !e.uncertain) await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
     return json(502, { error: influencerSheet ? (e.uncertain ? 'Submission needs checking. Contact support before retrying.' : 'Could not start the character sheet. Please try again.') : ((e && e.message) || 'Generation failed'), refunded: e.uncertain ? 0 : cost });
   }
   } catch (fatal) {

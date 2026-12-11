@@ -402,7 +402,7 @@ $('lessonPrimaryAction').hidden=true;document.querySelector('.learn-card').hidde
     if(!auth.session){$('lessonTitle').textContent='Open your course';setPlayerMessage('Sign in with your enrolled email','Your paid lessons stay private until your course access is checked.');const button=document.createElement('button');button.type='button';button.className='chrome-button';button.textContent='Sign in to start learning';button.onclick=async()=>{if(await FuseExplore.requireAccount({reason:'Sign in with the email linked to your purchase to open your course.'}))location.reload()};$('lessonPlayer').append(button);$('lessonStatus').textContent='You can also explore free tutorials without an account.';return;}
     const [profile,unlocks]=await Promise.all([
       sb.from('profiles').select('is_admin').eq('id',auth.session.user.id).maybeSingle(),
-      sb.from('module_unlocks').select('module_key').eq('user_id',auth.session.user.id)
+      sb.from('academy_entitlements').select('module_key').eq('user_id',auth.session.user.id)
     ]);
     if(profile.error||unlocks.error)throw profile.error||unlocks.error;
     const owned=new Set((unlocks.data||[]).map(r=>r.module_key));

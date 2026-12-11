@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // /.netlify/functions/media-pipeline
 // GET  ?id=<avatar_video_id>                       — avatar pipeline status poll
@@ -109,6 +110,7 @@ async function handleAvatarTrain(user, body) {
 }
 
 async function handleAvatarCreate(user, body) {
+  const debitId=wallet.newDebit();
   let db, cost = 0;
   try {
     if (!process.env.WAVESPEED_KEY) return json(503, { error: 'Avatar Creator is being connected (WAVESPEED_KEY missing).' });
@@ -134,11 +136,11 @@ async function handleAvatarCreate(user, body) {
     const minutes = estimateScriptMinutes(script);
     cost = avatarVideoCredits(minutes, !audioUrl, mode, settings.resolution || '480p');
 
-    const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+    const { data: balance } = await wallet.spend(db,user.id,cost,debitId);
     if (balance === null) return json(402, { error: 'Not enough credits.', need: cost, code: 'NO_CREDITS' });
 
     const { data: video, error: insErr } = await db.from('avatar_videos').insert({
-      user_id: user.id, avatar_id: avatarId, script, settings, credits: cost, stage: 'speech',
+      user_id: user.id, avatar_id: avatarId, script, settings, credit_debit_id: debitId, credits: cost, stage: 'speech',
       mode, camera_motion: cameraMotion || null, uploaded_audio_url: audioUrl || null,
     }).select().single();
     if (insErr) throw new Error(insErr.message);
@@ -146,7 +148,7 @@ async function handleAvatarCreate(user, body) {
     const progress = await advance(db, video.id);
     return json(200, { id: video.id, credits: balance, estimated_minutes: Math.round(minutes * 10) / 10, ...progress });
   } catch (e) {
-    try { if (db && user && cost && !e.uncertain) await require('./_openai-direct').refund(db,user.id,cost); } catch (_) {}
+    try { if (db && user && cost && !e.uncertain) await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
     return json(502, { error: (e && e.message) || 'Could not start the video', refunded: e.uncertain ? 0 : cost });
   }
 }
@@ -334,6 +336,7 @@ async function uploadBufferToStorage(db, buf, storagePath, contentType) {
 }
 
 async function handleFlyerSpotFix(user, body) {
+  const debitId=wallet.newDebit();
   let cost = 0;
   try {
     if (!process.env.OPENAI_API_KEY && !process.env.MUAPI_KEY) return json(503, { error: 'Flyer Studio is being connected (MUAPI_KEY missing).' });
@@ -367,7 +370,7 @@ async function handleFlyerSpotFix(user, body) {
     cost = require('./_gpt-pricing').imageQuote(model,{referenceCount:1}).credits;
     if(body.quote===true)return json(200,{credits:cost});
     if(body.accepted_credits!==cost)return json(409,{error:'Review the updated GPT credit quote.',credits:cost});
-    const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+    const { data: balance } = await wallet.spend(db,user.id,cost,debitId);
     if (balance === null) return json(402, { error: 'Not enough credits.', need: cost, code: 'NO_CREDITS' });
 
     const originalUrl = project.final_url;
@@ -421,10 +424,10 @@ async function handleFlyerSpotFix(user, body) {
     // job-status.js's 'flyer-spot-fix' branch reads this back to paste the
     // edited crop into the original at the exact same pixel position.
     const meta = { original_url: originalUrl, x: cx, y: cy, w: cw, h: ch };
-    await db.from('jobs').insert({ request_id: id, user_id: user.id, kind: 'flyer-spot-fix', model, prompt: instruction, credits: cost, status: 'processing', project_id: projectId, meta });
+    await db.from('jobs').insert({ credit_debit_id: debitId, request_id: id, user_id: user.id, kind: 'flyer-spot-fix', model, prompt: instruction, credits: cost, status: 'processing', project_id: projectId, meta });
     return json(200, { request_id: id, credits: balance, project_id: projectId });
   } catch (e) {
-    try { if (user && cost && !e.uncertain) await require('./_openai-direct').refund(admin(),user.id,cost); } catch (_) {}
+    try { if (user && cost && !e.uncertain) await wallet.refund(admin(),user.id,cost,debitId); } catch (_) {}
     return json(502, { error: (e && e.message) || 'Could not start the fix', refunded: e.uncertain ? 0 : cost });
   }
 }

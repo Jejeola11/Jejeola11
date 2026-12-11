@@ -15,9 +15,9 @@
   const hasCourse = key => Object.hasOwn(regular, key);
   const saleAmount = key => hasCourse(key) ? key === 'ebook' ? December.ebook : December.course : undefined;
   const amount = (key, at = Date.now()) => saleActive(at) ? saleAmount(key) : hasCourse(key) ? regular[key] : undefined;
-  const bundleCap = (count, at = Date.now()) => saleActive(at) ? count * December.course : count === 2 ? 40000 : 75000;
+  const membership = Object.freeze({pack:'academy-membership', amount:7500, durationDays:30, credits:30});
   const naira = value => '₦' + value.toLocaleString('en-NG');
-  const api = Object.freeze({regular, December, saleActive, saleAmount, amount, bundleCap, naira});
+  const api = Object.freeze({regular, December, saleActive, saleAmount, amount, membership, naira});
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
     return;

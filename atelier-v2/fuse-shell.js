@@ -276,7 +276,7 @@ if(typeof window.AbortSignal?.timeout!=='function'&&typeof window.AbortControlle
     async balance(){
       const sb=await this.client();
       const session=await this.session();
-      const{data,error}=await sb.from('profiles').select('credits').eq('id',session.user.id).single();
+      const{data,error}=await sb.from('fuse_credit_balances').select('credits').eq('id',session.user.id).single();
       if(error)throw error;
       document.querySelectorAll('[data-balance]').forEach(el=>el.textContent=`${data.credits} credits`);
       return data.credits;
@@ -320,7 +320,7 @@ if(typeof window.AbortSignal?.timeout!=='function'&&typeof window.AbortControlle
       const badge=wrap.querySelector('.pricing-badge');if(badge)badge.textContent='FROM ₦1,250';
     }
     const menu=wrap.querySelector('#accountMenu'),toggle=wrap.querySelector('#menuToggle'),shade=wrap.querySelector('#menuShade');
-    const open=async value=>{menu.hidden=!value;shade.hidden=!value;toggle.setAttribute('aria-expanded',String(value));if(value){menu.style.position='fixed';menu.style.top=(toggle.getBoundingClientRect().bottom+8)+'px';menu.style.maxHeight='calc(100dvh - '+(toggle.getBoundingClientRect().bottom+24)+'px)';menu.style.overflowY='auto';try{const sb=await Fuse.client(),s=await Fuse.session();const {data}=await sb.from('profiles').select('credits').eq('id',s.user.id).maybeSingle();wrap.querySelector('#menuName').textContent=s.user.user_metadata?.full_name||s.user.email?.split('@')[0]||'Fuse creator';wrap.querySelector('#menuCourses').textContent='Your Fuse account';wrap.querySelector('#menuCredits').textContent=(data?.credits??0)+' left'}catch{wrap.querySelector('#menuCourses').textContent='Sign in to your account'}}};
+    const open=async value=>{menu.hidden=!value;shade.hidden=!value;toggle.setAttribute('aria-expanded',String(value));if(value){menu.style.position='fixed';menu.style.top=(toggle.getBoundingClientRect().bottom+8)+'px';menu.style.maxHeight='calc(100dvh - '+(toggle.getBoundingClientRect().bottom+24)+'px)';menu.style.overflowY='auto';try{const sb=await Fuse.client(),s=await Fuse.session();const {data}=await sb.from('fuse_credit_balances').select('credits').eq('id',s.user.id).maybeSingle();wrap.querySelector('#menuName').textContent=s.user.user_metadata?.full_name||s.user.email?.split('@')[0]||'Fuse creator';wrap.querySelector('#menuCourses').textContent='Your Fuse account';wrap.querySelector('#menuCredits').textContent=(data?.credits??0)+' left'}catch{wrap.querySelector('#menuCourses').textContent='Sign in to your account'}}};
     toggle.onclick=()=>open(menu.hidden);shade.onclick=()=>open(false);document.addEventListener('keydown',e=>{if(e.key==='Escape')open(false)});
   }
 
@@ -381,7 +381,7 @@ if(typeof window.AbortSignal?.timeout!=='function'&&typeof window.AbortControlle
         const user=auth?.session?.user;
         if(authError||!user){notice.hidden=true;lastUser=null;nextShow=0;return}
         if(lastUser!==user.id){notice.hidden=true;nextShow=0;lastUser=user.id}
-        const {data,error}=await sb.from('profiles').select('credits').eq('id',user.id).single();
+        const {data,error}=await sb.from('fuse_credit_balances').select('credits').eq('id',user.id).single();
         if(error||data?.credits===null||data?.credits===undefined){notice.hidden=true;return}
         const credits=Number(data.credits);
         if(!Number.isFinite(credits)){notice.hidden=true;return}

@@ -6,7 +6,7 @@ exports.handler = async event => {
   if (event.httpMethod !== 'GET') return json(405, { error: 'Method not allowed' });
   try {
     const { count, error } = await admin()
-      .from('module_unlocks')
+      .from('academy_entitlements')
       .select('module_key', { count: 'exact', head: true })
       .eq('module_key', 'ai-influencer-course');
     if (error) throw error;

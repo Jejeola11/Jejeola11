@@ -5,7 +5,7 @@
   const status=document.getElementById('courseStatus');
   const nameEl=document.getElementById('academyName');
   // Only server-owned product IDs are sent to Paystack checkout.
-  const checkoutUrls={ebook:'academy-ebook',challenge:'academy-challenge',money:'academy-money',video:'academy-video',influencer:'academy-influencer',landing:'academy-landing',design:'academy-design'};
+  const checkoutUrls={membership:'academy-membership',ebook:'academy-ebook',challenge:'academy-challenge',money:'academy-money',video:'academy-video',influencer:'academy-influencer',landing:'academy-landing',design:'academy-design'};
   const params=new URLSearchParams(location.search);
   const prices=window.FuseAcademyPrices;
   const returnTo=FuseCourseFunnel.safeReturn(params.get('return')||(params.has('buy')?'/atelier-v2/free-prompts-workflows.html#course-offer':location.pathname));
@@ -17,8 +17,8 @@
   async function openCheckout(course){
     if(checkoutBusy)return;
     checkoutBusy=true;pendingCourse=course;retry.hidden=true;
-    const expected=prices.amount(course);
-    status.textContent='Opening secure Paystack checkout for '+courseMeta[course].name+' · '+prices.naira(expected)+'…';
+    const expected=course==='membership'?prices.membership.amount:prices.amount(course);
+    status.textContent='Opening secure Paystack checkout for '+(course==='membership'?'Fuse Academy Membership':courseMeta[course].name)+' · '+prices.naira(expected)+'…';
     try{
       const out=await Fuse.api('paystack-init',{pack:checkoutUrls[course],expected_amount_naira:expected});
       const url=new URL(out.authorization_url);
@@ -72,6 +72,7 @@
   tabs.forEach(tab=>tab.addEventListener('click',()=>{activeCourseTab=tab.dataset.courseTab;tabs.forEach(item=>item.setAttribute('aria-pressed',String(item===tab)));renderAccess();}));
 
   function hasCourseAccess(course){
+    if(course==='membership') return false;
     if(course==='challenge') return isAdmin || owned.has('ai-video-client-challenge');
     if(course==='ebook') return isAdmin || owned.has('ai-video-business-guide');
     if(course==='influencer') return isAdmin || owned.has('ai-influencer-course');
@@ -121,9 +122,11 @@
     }catch{}
     sb.auth.onAuthStateChange((_event,nextSession)=>renderName(nextSession?.user));
 
-    const [p,u]=await Promise.all([
+    const membershipCard=document.getElementById('membership');
+    const periods=membershipCard?sb.from('academy_membership_periods').select('starts_at,ends_at,credits_remaining').eq('user_id',session.user.id).gt('ends_at',new Date().toISOString()).order('starts_at',{ascending:true}):null;
+    const [p,u,m]=await Promise.all([
       sb.from('profiles').select('is_admin').eq('id',session.user.id).maybeSingle(),
-      sb.from('module_unlocks').select('module_key').eq('user_id',session.user.id)
+      sb.from('academy_entitlements').select('module_key').eq('user_id',session.user.id),periods
     ]);
     if(p.error||u.error) throw (p.error||u.error);
 
@@ -135,6 +138,16 @@
       || owned.has('atelier-starter')
       || owned.has('atelier-creator');
 
+    if(membershipCard&&!m?.error){
+      const now=new Date().toISOString();
+      const current=m?.data?.find(period=>Date.parse(period.starts_at)<=Date.parse(now));
+      const expiry=m?.data?.at(-1)?.ends_at;
+      if(current&&expiry){
+        const date=new Intl.DateTimeFormat('en-NG',{day:'numeric',month:'short',year:'numeric',timeZone:'Africa/Lagos'});
+        membershipCard.querySelector('[data-membership-status]').textContent='Access through '+date.format(new Date(expiry))+' · '+current.credits_remaining+' monthly credits left until '+date.format(new Date(current.ends_at));
+        membershipCard.querySelector('[data-membership-verb]').textContent='Renew for another 30 days';
+      }
+    }
     accessReady=true;
     renderAccess();
     if(!keepStatus) status.textContent='';
@@ -190,6 +203,7 @@
         await openCheckout(buy);
       }else{
         const purchased=params.get('course');
+        if(params.get('payment')==='success'&&purchased==='membership'&&document.getElementById('membership')?.querySelector('[data-membership-status]')?.textContent){status.textContent='Membership payment confirmed.';return;}
         if(params.get('payment')==='success'&&courseMeta[purchased]&&hasCourseAccess(purchased))location.replace(courseMeta[purchased].href);
       }
     }catch(error){

@@ -9,7 +9,7 @@ exports.handler=async event=>{
     const {data:profile,error:profileError}=await db.from('profiles').select('is_admin').eq('id',user.id).maybeSingle();
     if(profileError)throw profileError;
     const isAdmin=!!profile?.is_admin;
-    const {data:enrollment,error:enrollmentError}=await db.from('module_unlocks').select('module_key').eq('user_id',user.id).eq('module_key','ai-video-client-challenge').limit(1);
+    const {data:enrollment,error:enrollmentError}=await db.from('academy_entitlements').select('module_key').eq('user_id',user.id).eq('module_key','ai-video-client-challenge').limit(1);
     if(enrollmentError)throw enrollmentError;
     if(!isAdmin&&!enrollment?.length)return json(403,{error:'Challenge access required.'});
     if(event.httpMethod==='GET'&&event.queryStringParameters?.view==='admin'){

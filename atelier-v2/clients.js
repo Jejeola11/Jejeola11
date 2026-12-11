@@ -117,7 +117,7 @@ async function loadAll(){
     sb.from('client_automation_jobs').select('*').eq('user_id',uid).order('next_run_at',{ascending:true}),
     sb.from('client_activities').select('*').eq('user_id',uid).order('created_at',{ascending:false}).limit(30),
     sb.from('client_agent_profiles').select('*').eq('user_id',uid).maybeSingle(),
-    sb.from('profiles').select('credits').eq('id',uid).maybeSingle()
+    sb.from('fuse_credit_balances').select('credits').eq('id',uid).maybeSingle()
   ]);
   for(const x of [p,pr,ct,r,j,a,ap,balance])if(x.error)throw x.error;
   state.prospects=p.data||[];state.proposals=pr.data||[];state.contracts=ct.data||[];state.retainers=r.data||[];state.jobs=j.data||[];state.activities=a.data||[];state.agentProfile=ap.data||null;state.credits=Number(balance.data?.credits||0);

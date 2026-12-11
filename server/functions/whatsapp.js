@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // /.netlify/functions/whatsapp  — WhatsApp generation bot (Meta Cloud API)
 //
@@ -32,6 +33,7 @@ async function sendImage(to, url, caption) {
 }
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   // 1) Verification handshake
   if (event.httpMethod === 'GET') {
     const q = event.queryStringParameters || {};
@@ -59,7 +61,7 @@ exports.handler = async (event) => {
   }
 
   const COST = require('./_packs').imageCreditsForRequest('flux-schnell-image',{resolution:'1k'});
-  const { data: balance } = await db.rpc('spend_credits', { uid: profile.id, amount: COST });
+  const { data: balance } = await wallet.spend(db,profile.id,COST,debitId);
   if (balance === null) { await sendText(from, '⚠️ You are out of credits. Top up in the app to keep creating.'); return { statusCode: 200, body: 'ok' }; }
 
   await sendText(from, '✨ Creating your image… give me a moment.');
@@ -69,7 +71,7 @@ exports.handler = async (event) => {
     await db.from('generations').insert({ user_id: profile.id, type: 'image', model: 'flux-schnell', prompt: text, output_url: r.url, credits_spent: COST, cost_usd: r.cost_usd });
     await sendImage(from, r.url, `Done ✅  (${balance} credits left)`);
   } catch (e) {
-    await db.rpc('add_credits', { uid: profile.id, amount: COST, why: 'refund' });
+    await wallet.refund(db,profile.id,COST,debitId);
     await sendText(from, '⚠️ That one failed — your credit was refunded. Try again?');
   }
   return { statusCode: 200, body: 'ok' };

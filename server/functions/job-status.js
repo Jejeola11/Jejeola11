@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // GET /.netlify/functions/job-status?id=<request_id>
 // Auth required. Checks a pending job once: returns processing / completed
@@ -176,7 +177,7 @@ exports.handler = async (event) => {
       // up for good and refunding, same as a genuine provider failure would.
       const ageMs = Date.now() - new Date(job.created_at).getTime();
       if (ageMs > 90000) {
-        await db.rpc('add_credits', { uid: user.id, amount: job.credits, why: 'refund' });
+        await wallet.refundJob(db,job);
         const errMsg = (e && e.message) || 'Resemble synthesis failed.';
         await db.from('jobs').update({ status: 'failed', error_message: errMsg }).eq('request_id', id);
         return json(200, { status: 'failed', error: errMsg });
@@ -226,7 +227,7 @@ exports.handler = async (event) => {
         const msg = 'That took too long and was stopped. Your credits have been returned — try again, and shorten the brief if it keeps happening.';
         try {
           await db.from('jobs').update({ status: 'failed', error_message: msg, output_text: msg }).eq('request_id', id);
-          if (job.credits) await db.rpc('add_credits', { uid: user.id, amount: job.credits, why: 'refund' });
+          if (job.credits) await wallet.refundJob(db,job);
         } catch (e) {}
         return json(200, { status: 'failed', error: msg });
       }
@@ -379,7 +380,7 @@ exports.handler = async (event) => {
         return json(200, { status: 'completed', url: finalUrl, kind: job.kind, project_id: job.project_id });
       } catch (e) {
         await db.from('jobs').update({ status: 'failed', error_message: e.message }).eq('request_id', id);
-        try { await db.rpc('add_credits', { uid: user.id, amount: job.credits, why: 'refund' }); } catch (_) {}
+        try { await wallet.refundJob(db,job); } catch (_) {}
         return json(200, { status: 'failed', error: e.message || 'Could not paste the fix back in.' });
       }
     }
@@ -403,7 +404,7 @@ exports.handler = async (event) => {
     return json(200, { status: 'completed', url });
   }
   if (r.status === 'failed') {
-    await db.rpc('add_credits', { uid: user.id, amount: job.credits, why: 'refund' });
+    await wallet.refundJob(db,job);
     // Surface the engine's own reason when it gave one — a bare "Generation
     // failed" is undiagnosable when it happens again; the provider's raw
     // prediction usually carries the real reason under one of these keys.
@@ -481,7 +482,7 @@ async function handleTranscribeJob(db, user, job, id) {
       try { await cleanupTmp(jobWorkId); } catch (_) {}
       const ageMs = Date.now() - new Date(job.created_at).getTime();
       if (ageMs > 90000) {
-        await db.rpc('add_credits', { uid: user.id, amount: job.credits, why: 'refund' });
+        await wallet.refundJob(db,job);
         const errMsg = (e && e.message) || 'Transcription failed';
         await db.from('jobs').update({ status: 'failed', error_message: errMsg }).eq('request_id', id);
         return json(200, { status: 'failed', error: errMsg });
@@ -505,7 +506,7 @@ async function handleTranscribeJob(db, user, job, id) {
     return json(200, { status: 'completed', transcript, project_id: job.project_id });
   }
   if (p.status === 'failed' || p.status === 'cancelled') {
-    await db.rpc('add_credits', { uid: user.id, amount: job.credits, why: 'refund' });
+    await wallet.refundJob(db,job);
     await db.from('jobs').update({ status: 'failed', error_message: 'Transcription ' + p.status }).eq('request_id', id);
     return json(200, { status: 'failed', error: 'Transcription ' + p.status });
   }

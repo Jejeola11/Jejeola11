@@ -108,7 +108,7 @@ exports.handler = async (event) => {
       const isAdmin = !!(profile && profile.is_admin);
       if (!isAdmin) {
         const { data: unlocks, error: unlockError } = await db
-          .from('module_unlocks')
+          .from('academy_entitlements')
           .select('module_key')
           .eq('user_id', user.id);
         if (unlockError) throw unlockError;

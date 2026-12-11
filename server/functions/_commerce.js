@@ -1,6 +1,6 @@
 const {PACKS:CREDIT_PACKS}=require('./credit-pricing');
 const {PACKS:LEGACY_PACKS}=require('./_packs');
-const {regular}=require('../../atelier-v2/academy-prices');
+const {regular,membership}=require('../../atelier-v2/academy-prices');
 const ACADEMY=Object.freeze({
  'academy-design':{label:'Design & Flyers',amount_naira:regular.design,credits:0,kind:'course',course:'design'},
  'academy-video':{label:'AI UGC & Influencer',amount_naira:regular.video,credits:0,kind:'course',course:'video'},
@@ -13,6 +13,6 @@ const ACADEMY=Object.freeze({
 const blackFriday = require('./_black-friday');
 const BUNDLES={'academy-bundle-2':{label:'Choose Any 2 Courses',amount_naira:40000,credits:0,kind:'course',course:'bundle',count:2},'academy-bundle-4':{label:'Choose Any 4 Courses',amount_naira:75000,credits:0,kind:'course',course:'bundle',count:4}};
 const CURRENT=Object.fromEntries(Object.entries(CREDIT_PACKS).map(([key,value])=>[key,{...value,kind:'pack'}]));
-const COMMERCE=Object.freeze({...LEGACY_PACKS,...CURRENT,...ACADEMY,...BUNDLES,[blackFriday.PACK]:{label:'Black Friday Creator Bundle',amount_naira:blackFriday.AMOUNT,credits:100,kind:'course',course:'black-friday'},'fuse-creator-pass':{label:'Fuse Full Access',amount_naira:25900,credits:55,kind:'course',course:'full-access'}});
+const COMMERCE=Object.freeze({...LEGACY_PACKS,...CURRENT,...ACADEMY,...BUNDLES,[membership.pack]:{label:'Fuse Academy Membership',amount_naira:membership.amount,credits:membership.credits,kind:'membership'},[blackFriday.PACK]:{label:'Black Friday Creator Bundle',amount_naira:blackFriday.AMOUNT,credits:100,kind:'course',course:'black-friday'},'fuse-creator-pass':{label:'Fuse Full Access',amount_naira:25900,credits:55,kind:'course',course:'full-access'}});
 const CREDIT_KEYS=Object.keys(CURRENT);
 module.exports={COMMERCE,ACADEMY,CURRENT,CREDIT_KEYS};

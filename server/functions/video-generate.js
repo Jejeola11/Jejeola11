@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /api/video-generate   (Video Studio — async submit)
 // ============================================================
@@ -8,6 +9,7 @@ const { submitVideo } = require('./_providers');
 const { RATIOS, normalizeReferencePrompt, normalizeFramePrompt, fitVideoFrames, validateModelInputs } = require('./_video-inputs');
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   try {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
 
@@ -147,10 +149,7 @@ exports.handler = async (event) => {
     if(body.accepted_credits!=null && body.accepted_credits!==cost)return json(409,{error:'The credit price changed. Review the cost and try again.',credits:cost});
 
     const db = admin();
-    const { data: balance, error: spendError } = await db.rpc('spend_credits', {
-      uid: user.id,
-      amount: cost
-    });
+    const { data: balance, error: spendError } = await wallet.spend(db,user.id,cost,debitId);
 
     if (spendError) return json(500, {
       error: 'Could not check your credits. No generation was started.'
@@ -195,6 +194,7 @@ exports.handler = async (event) => {
       }, hosted);
 
       await db.from('jobs').insert({
+        credit_debit_id: debitId,
         request_id: requestId,
         user_id: user.id,
         kind: 'video',
@@ -214,10 +214,11 @@ exports.handler = async (event) => {
     } catch (e) {
       const msg = typeof e.message === 'string' ? e.message : 'Could not start video';
       try {
-        await db.rpc('add_credits', { uid: user.id, amount: cost, why: 'refund' });
+        await wallet.refund(db,user.id,cost,debitId);
       } catch (_) {}
       try {
         await db.from('jobs').insert({
+          credit_debit_id: debitId,
           request_id: 'failed-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
           user_id: user.id,
           kind: 'video',

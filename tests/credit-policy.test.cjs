@@ -47,7 +47,7 @@ test('all six pack grants clear the floor including maximum discount',()=>{
 test('legacy LLM assistants quote their complete prompt before debit',()=>{
  for(const name of ['flyer-brief','flyer-spec','video-edit-brief','flyer-suggest-layers']){
   const s=source(name);assert(s.includes("require('./_wavespeed-llm-pricing').quote"),name);
-  assert(s.indexOf("require('./_wavespeed-llm-pricing').quote")<s.indexOf("db.rpc('spend_credits'"),name);
+  assert(s.indexOf("require('./_wavespeed-llm-pricing').quote")<s.indexOf("wallet.spend("),name);
  }
 });
 test('unpriced legacy media routes fail closed before spending or submitting',async()=>{
@@ -66,7 +66,7 @@ test('image quote cannot be lowered by client credit fields or provider flags',a
   './_supabase':{getUser:async()=>({id:'test'}),getPlan:async()=>({plan:'pro'}),json:(statusCode,body)=>({statusCode,body})},
   './_packs':{...pricing,IMAGE_MODELS:{'nano-banana':1},imageCreditsForRequest:()=>10},
   './_openai-direct':{imageModel:()=>null},
-  './_providers':{hasWaveSpeed:()=>true},'./_muapi':{}
+  './_providers':{hasWaveSpeed:()=>true},'./_muapi':{},'./_fuse-credit-wallet':{newDebit:()=>('testing'),spend:()=>{throw Error('quote must not debit')}}
  };
  vm.runInNewContext(source('generate'),{exports,require:id=>stubs[id],process:{env:{}},console});
  for(const provider of [undefined,'wavespeed']){

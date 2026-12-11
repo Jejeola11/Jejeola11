@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // Shared pipeline logic for the AI Avatar Creator (long-form video).
 //   Used by both avatar-video-create.js (kicks the pipeline off) and
@@ -60,7 +61,7 @@ const CHUNK_SECONDS = 8 * 60;
 const CHUNK_SECONDS_MOTION = 10;
 
 async function refundAndFail(db, video, message) {
-  try { if (video.credits) await db.rpc('add_credits', { uid: video.user_id, amount: video.credits, why: 'refund' }); } catch (e) {}
+  try { if (video.credits) await wallet.refund(db,video.user_id,video.credits,video.credit_debit_id,'avatar:'+video.id); } catch (e) {}
   await db.from('avatar_videos').update({ stage: 'failed', error_message: message, updated_at: new Date().toISOString() }).eq('id', video.id);
   await cleanupTmp(video.id);
 }

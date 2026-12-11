@@ -9,7 +9,7 @@
       const {data,error}=await client.auth.getSession();
       if(error)throw error;
       if(!data.session){document.querySelectorAll('[data-balance]').forEach(el=>el.textContent='Explore Fuse');return;}
-      const {data:profile}=await client.from('profiles').select('credits').eq('id',data.session.user.id).maybeSingle();
+      const {data:profile}=await client.from('fuse_credit_balances').select('credits').eq('id',data.session.user.id).maybeSingle();
       document.querySelectorAll('[data-balance]').forEach(el=>el.textContent=`✦ ${Number(profile?.credits||0)} credits`);
     }catch(error){/* Account loading must never interrupt browsing. */}
   }

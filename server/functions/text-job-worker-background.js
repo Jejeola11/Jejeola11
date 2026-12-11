@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // BACKGROUND FUNCTION — netlify/functions/text-job-worker-background.js
 // Body: { request_id }
@@ -50,7 +51,7 @@ exports.handler = async (event) => {
     const text = await chatCompletion({ prompt: job.prompt, imageUrl, model, timeoutMs: LLM_TIMEOUT_MS });
     await db.from('jobs').update({ status: 'completed', output_text: text }).eq('request_id', id);
   } catch (e) {
-    try { await db.rpc('add_credits', { uid: job.user_id, amount: job.credits, why: 'refund' }); } catch (_) {}
+    try { await wallet.refundJob(db,job); } catch (_) {}
     // output_text doubles as the error message on failure (jobs has no
     // dedicated error column) -- job-status.js's failed-branch reads it
     // back so the user sees why, not just a bare "Failed".

@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/talking-avatar   (Omni Studio — AI Talking Avatar)
 // Turns a portrait image + an audio clip into a talking-head video. Two
@@ -26,6 +27,7 @@ const { submitAvatar } = require('./_providers');
 const ALLOWED = ['omnihuman-1-5', 'kling-v2-avatar-pro', 'kling-v2-avatar-standard'];
 
 const legacyHandler = async (event) => {
+  const debitId=wallet.newDebit();
   try {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
     const user = await getUser(event);
@@ -49,7 +51,7 @@ const legacyHandler = async (event) => {
 
     const cost = VIDEO_MODELS[model];
     const db = admin();
-    const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+    const { data: balance } = await wallet.spend(db,user.id,cost,debitId);
     if (balance === null) return json(402, { error: 'Not enough credits.', code: 'NO_CREDITS' });
 
     try {
@@ -58,12 +60,12 @@ const legacyHandler = async (event) => {
       const { requestId } = await submitAvatar(model, { image: hostedImage, audio: hostedAudio });
       if (!requestId) throw new Error('Engine did not start the job');
 
-      await db.from('jobs').insert({ request_id: requestId, user_id: user.id, kind: 'video', model, prompt: '(talking avatar)', aspect: '9:16', credits: cost, status: 'processing' });
+      await db.from('jobs').insert({ credit_debit_id: debitId, request_id: requestId, user_id: user.id, kind: 'video', model, prompt: '(talking avatar)', aspect: '9:16', credits: cost, status: 'processing' });
       return json(200, { request_id: requestId, credits: balance });
     } catch (e) {
       const msg = e.message || 'Could not start the video';
-      try { await db.rpc('add_credits', { uid: user.id, amount: cost, why: 'refund' }); } catch (_) {}
-      try { await db.from('jobs').insert({ request_id: 'failed-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), user_id: user.id, kind: 'video', model, prompt: '(talking avatar)', aspect: '9:16', credits: cost, status: 'failed', error_message: msg }); } catch (_) {}
+      try { await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
+      try { await db.from('jobs').insert({ credit_debit_id: debitId, request_id: 'failed-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), user_id: user.id, kind: 'video', model, prompt: '(talking avatar)', aspect: '9:16', credits: cost, status: 'failed', error_message: msg }); } catch (_) {}
       return json(502, { error: msg, refunded: cost });
     }
   } catch (fatal) {

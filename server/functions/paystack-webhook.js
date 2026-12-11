@@ -12,6 +12,7 @@ const { admin } = require('./_supabase');
 const { PACKS, creditsForPack } = require('./_packs');
 const { COMMERCE } = require('./_commerce');
 const { matchesAcademyAmount } = require('./_academy-sale');
+const membership=require('./_academy-membership');
 const { sweepToBank } = require('./_payout');
 
 exports.handler = async (event) => {
@@ -98,6 +99,14 @@ exports.handler = async (event) => {
     }
   }
   if (!userId) return { statusCode: 200, body: 'missing user' };
+
+  if(pack.kind==='membership'){
+    if(!membership.validTransaction(d,meta))return {statusCode:400,body:'amount mismatch'};
+    try{
+      await membership.fulfill(db,userId,reference,d);
+      return {statusCode:200,body:'ok (Academy membership)'};
+    }catch(e){console.error('Academy membership fulfillment failed',e.message);return {statusCode:500,body:'fulfillment failed'};}
+  }
 
   if (meta.pack === blackFriday.PACK) {
     if (!blackFriday.validTransaction(d)) return { statusCode: 400, body: 'amount mismatch' };

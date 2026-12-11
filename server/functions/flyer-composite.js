@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/flyer-composite   (Flyer Studio — final typography)
 // Body: { project_id, text_spec, headline_reference_url?, features_reference_url?, cta_reference_url? }
@@ -106,6 +107,7 @@ function buildCompositePrompt(spec, refRoles) {
 }
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   let db, user, cost = 0;
   try {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
@@ -144,7 +146,7 @@ exports.handler = async (event) => {
     cost = imageCreditsForRequest(model,{resolution:'1k',referenceCount,quality:'medium'});
     if(body.quote===true)return json(200,{credits:cost});
     if(body.accepted_credits!==cost)return json(409,{error:'Review the updated GPT credit quote.',credits:cost});
-    const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+    const { data: balance } = await wallet.spend(db,user.id,cost,debitId);
     if (balance === null) return json(402, { error: 'Not enough credits.', need: cost, code: 'NO_CREDITS' });
 
     // refRoles tracks, in order, which role each NON-hero reference plays --
@@ -203,13 +205,13 @@ exports.handler = async (event) => {
     }
     if (!id) throw new Error('Engine did not start the job');
 
-    await db.from('jobs').insert({ request_id: id, user_id: user.id, kind: 'flyer-composite', model, prompt: spec.headline, aspect, credits: cost, status: 'processing', project_id: projectId });
+    await db.from('jobs').insert({ credit_debit_id: debitId, request_id: id, user_id: user.id, kind: 'flyer-composite', model, prompt: spec.headline, aspect, credits: cost, status: 'processing', project_id: projectId });
     // Save the chosen copy/style onto the project now (not waiting for
     // completion) so it round-trips through a reload even if the render fails.
     try { await db.from('flyer_projects').update({ text_spec: spec }).eq('id', projectId); } catch (e) {}
     return json(200, { request_id: id, credits: balance, project_id: projectId });
   } catch (e) {
-    try { if (db && user && cost && !e.uncertain) await require('./_openai-direct').refund(db,user.id,cost); } catch (_) {}
+    try { if (db && user && cost && !e.uncertain) await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
     return json(502, { error: (e && e.message) || 'Could not start compositing', refunded: e.uncertain ? 0 : cost });
   }
 };

@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/lipsync-dialogue   (Omni Studio — Lip-Sync Dialogue)
 // Body: { video_url, mode: 'text'|'audio', text?, voice_language?, voice_speed?,
@@ -15,6 +16,7 @@ const { lipsyncDialogueCredits } = require('./_packs');
 const { submitLipsyncDialogue, hasWaveSpeed } = require('./_providers');
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   let db, user, cost = 0;
   try {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
@@ -32,7 +34,7 @@ exports.handler = async (event) => {
 
     db = admin();
     cost = lipsyncDialogueCredits(mode, body.duration_sec);
-    const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+    const { data: balance } = await wallet.spend(db,user.id,cost,debitId);
     if (balance === null) return json(402, { error: 'Not enough credits.', need: cost, code: 'NO_CREDITS' });
 
     const { requestId } = await submitLipsyncDialogue({
@@ -44,10 +46,10 @@ exports.handler = async (event) => {
       audio: body.audio_url,
     });
 
-    await db.from('jobs').insert({ request_id: requestId, user_id: user.id, kind: 'video', model: `kling-lipsync-${mode}`, prompt: mode === 'text' ? body.text : '(lip-sync dialogue)', aspect: '9:16', credits: cost, status: 'processing' });
+    await db.from('jobs').insert({ credit_debit_id: debitId, request_id: requestId, user_id: user.id, kind: 'video', model: `kling-lipsync-${mode}`, prompt: mode === 'text' ? body.text : '(lip-sync dialogue)', aspect: '9:16', credits: cost, status: 'processing' });
     return json(200, { request_id: requestId, credits: balance });
   } catch (e) {
-    try { if (db && user && cost) await db.rpc('add_credits', { uid: user.id, amount: cost, why: 'refund' }); } catch (_) {}
+    try { if (db && user && cost) await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
     return json(502, { error: (e && e.message) || 'Could not start lip-sync', refunded: cost });
   }
 };

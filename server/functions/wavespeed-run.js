@@ -1,7 +1,9 @@
 'use strict';
+const wallet=require('./_fuse-credit-wallet');
 const {admin,getUser,json}=require('./_supabase');
 const wave=require('./_wavespeed-catalogue');
 exports.handler=async event=>{
+  const debitId=wallet.newDebit();
  if(event.httpMethod!=='POST')return json(405,{error:'Method not allowed'});
  const user=await getUser(event);if(!user)return json(401,{error:'Please sign in to create.'});
  let body;try{body=JSON.parse(event.body||'{}');if((event.body||'').length>262144)throw Error()}catch{return json(400,{error:'Invalid model request'})}
@@ -16,7 +18,7 @@ exports.handler=async event=>{
   if(gpt&&!sunburst&&background!==undefined)priced.inputs.background=background;
   if(body.quote===true)return json(200,{credits:priced.credits,model:m.model_id});
   if(body.accepted_credits!==priced.credits)return json(409,{error:'Review the updated credit quote before generating.',credits:priced.credits});
-  const db=admin();const spend=await db.rpc('spend_credits',{uid:user.id,amount:priced.credits});if(spend.error)throw spend.error;if(spend.data===null)return json(402,{error:'Not enough credits. Please top up.'});
+  const db=admin();const spend=await wallet.spend(db,user.id,priced.credits,debitId);if(spend.error)throw spend.error;if(spend.data===null)return json(402,{error:'Not enough credits. Please top up.'});
   let started=false;
   try{
    const direct=!sunburst&&gpt;
@@ -35,10 +37,10 @@ exports.handler=async event=>{
    }
    providerId='ws:'+prediction;}
    started=true;const request_id=providerId;
-   const record=await db.from('jobs').insert({request_id,user_id:user.id,kind:m.type.includes('video')||['digital-human','motion-control'].includes(m.type)?'video':'image',model:m.model_id,prompt:String(priced.inputs.prompt||''),aspect:priced.inputs.aspect_ratio||'9:16',credits:priced.credits,status:'processing',...(direct?{meta:{provider:request_id.startsWith('oa:wsimg_')?'wavespeed':'openai',pricing_version:priced.pricing_version,provider_usd_quote:priced.provider_usd,pricing_source:'wavespeed',wavespeed_usd:priced.wavespeed_usd}}:{})});
+   const record=await db.from('jobs').insert({credit_debit_id: debitId,request_id,user_id:user.id,kind:m.type.includes('video')||['digital-human','motion-control'].includes(m.type)?'video':'image',model:m.model_id,prompt:String(priced.inputs.prompt||''),aspect:priced.inputs.aspect_ratio||'9:16',credits:priced.credits,status:'processing',...(direct?{meta:{provider:request_id.startsWith('oa:wsimg_')?'wavespeed':'openai',pricing_version:priced.pricing_version,provider_usd_quote:priced.provider_usd,pricing_source:'wavespeed',wavespeed_usd:priced.wavespeed_usd}}:{})});
    if(record.error){console.error('[wavespeed job persistence]',request_id);return json(500,{error:'Generation started but could not be saved. Contact support with '+request_id,request_id});}
    return json(200,{request_id,charged:priced.credits,credits:spend.data});
-  }catch(e){if(!started&&!e.uncertain)await require('./_openai-direct').refund(db,user.id,priced.credits);throw e}
+  }catch(e){if(!started&&!e.uncertain)await wallet.refund(db,user.id,priced.credits,debitId);throw e}
  }catch(e){if(e.uncertain)return json(504,{error:'Submission could not be confirmed. Check your Library or contact support before retrying.'});return json(400,{error:String(e.message||'Could not complete this generation.').slice(0,500)})}
 };
 

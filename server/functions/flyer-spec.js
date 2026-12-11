@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/flyer-spec   (Flyer Studio — the design spec)
 // Body: { brief, project_id?, aspect?, reference_image_urls?, notes? }
@@ -25,6 +26,7 @@ const { hasWaveSpeed, triggerTextWorker } = require('./_providers');
 const MODEL = 'claude-sonnet-4-5';
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
   if (!hasWaveSpeed()) return json(503, { error: 'Flyer Studio is being connected (WAVESPEED_KEY missing).' });
 
@@ -76,7 +78,7 @@ Return ONLY the JSON object. No commentary before or after it, no markdown fence
   try { priced=await require('./_wavespeed-llm-pricing').quote(MODEL,{prompt:fullPrompt,referenceCount:0}); } catch(e){return json(503,{error:e.message})}
   const cost=Math.max(REACTOR_COST[MODEL],priced.credits);
   if(body.quote===true)return json(200,{credits:cost});
-  const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+  const { data: balance } = await wallet.spend(db,user.id,cost,debitId);
   if (balance === null) return json(402, { error: 'Not enough credits.', code: 'NO_CREDITS' });
 
   try {
@@ -91,6 +93,7 @@ Return ONLY the JSON object. No commentary before or after it, no markdown fence
     }
 
     await db.from('jobs').insert({
+      credit_debit_id: debitId,
       request_id: id, user_id: user.id, kind: 'flyer-spec',
       // Deliberately NO image attached. Passing one makes this a vision call,
       // which is far slower and repeatedly blew past the worker's 120s LLM
@@ -103,7 +106,7 @@ Return ONLY the JSON object. No commentary before or after it, no markdown fence
     triggerTextWorker(id);
     return json(200, { request_id: id, credits: balance, project_id: projectId });
   } catch (e) {
-    try { await db.rpc('add_credits', { uid: user.id, amount: cost, why: 'refund' }); } catch (_) {}
+    try { await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
     return json(502, { error: e.message || 'Could not build the design spec.', refunded: cost });
   }
 };

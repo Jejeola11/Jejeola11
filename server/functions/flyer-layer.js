@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/flyer-layer   (Flyer Studio — add a visual layer)
 // Body: { project_id, instruction, layer_images? }
@@ -40,6 +41,7 @@ const FALLBACK_MODEL = 'nano-banana-edit';
 const MAX_IMAGES = 10;
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   let db, user, cost = 0;
   try {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
@@ -80,7 +82,7 @@ exports.handler = async (event) => {
     cost = imageCreditsForRequest(model,{resolution:'1k',referenceCount,quality:'medium'});
     if(body.quote===true)return json(200,{credits:cost});
     if(body.accepted_credits!==cost)return json(409,{error:'Review the updated GPT credit quote.',credits:cost});
-    const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+    const { data: balance } = await wallet.spend(db,user.id,cost,debitId);
     if (balance === null) return json(402, { error: 'Not enough credits.', need: cost, code: 'NO_CREDITS' });
 
     // Image 1 is always the current hero (sent first below) -- each
@@ -141,10 +143,10 @@ exports.handler = async (event) => {
     }
     if (!id) throw new Error('Engine did not start the job');
 
-    await db.from('jobs').insert({ request_id: id, user_id: user.id, kind: 'flyer-layer', model, prompt: instruction, credits: cost, status: 'processing', project_id: projectId });
+    await db.from('jobs').insert({ credit_debit_id: debitId, request_id: id, user_id: user.id, kind: 'flyer-layer', model, prompt: instruction, credits: cost, status: 'processing', project_id: projectId });
     return json(200, { request_id: id, credits: balance, project_id: projectId });
   } catch (e) {
-    try { if (db && user && cost && !e.uncertain) await require('./_openai-direct').refund(db,user.id,cost); } catch (_) {}
+    try { if (db && user && cost && !e.uncertain) await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
     return json(502, { error: (e && e.message) || 'Could not add that layer', refunded: e.uncertain ? 0 : cost });
   }
 };

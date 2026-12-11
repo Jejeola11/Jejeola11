@@ -18,7 +18,7 @@ exports.handler=async event=>{
     if(error)throw error;
     const isOwner=!!data?.is_admin&&String(user.email||'').trim().toLowerCase()===OWNER_EMAIL;
     if(!isOwner){
-      const {data:unlock,error:unlockError}=await admin().from('module_unlocks').select('module_key').eq('user_id',user.id).eq('module_key','ai-influencer-course').maybeSingle();
+      const {data:unlock,error:unlockError}=await admin().from('academy_entitlements').select('module_key').eq('user_id',user.id).eq('module_key','ai-influencer-course').maybeSingle();
       if(unlockError)throw unlockError;
       if(!unlock)return json(403,{error:'Unlock this course first.'});
     }

@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/avatar-modelsheet   (async submit)
 // Body: { avatar_id }. Generates a multi-angle CHARACTER MODEL SHEET from the
@@ -39,6 +40,7 @@ const SHEET_PROMPT =
   + 'CRITICAL REALISM: it must look like a real DSLR photograph, not AI — keep natural skin texture with visible pores, fine lines, subtle blemishes, freckles or marks, realistic facial asymmetry and natural imperfections. No skin smoothing, no airbrushing, no plastic or waxy look, no CGI or 3D-render look, no beautifying. Shot on an 85mm lens, shallow depth of field, true-to-life colour. Do NOT alter, slim, or beautify the person\'s face — duplicate it faithfully.';
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   let db, user, cost = 0, SHEET_COST;
   try {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
@@ -61,7 +63,7 @@ exports.handler = async (event) => {
     SHEET_COST=require('./_gpt-pricing').imageQuote(MODEL_WS,{prompt:SHEET_PROMPT,aspect:'1:1',referenceCount:Math.min(8,photos.length)}).credits;
     if(body.quote===true)return json(200,{credits:SHEET_COST});
     if(body.accepted_credits!==SHEET_COST)return json(409,{error:'Review the updated GPT credit quote.',credits:SHEET_COST});
-    const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: SHEET_COST });
+    const { data: balance } = await wallet.spend(db,user.id,SHEET_COST,debitId);
     if (balance === null) return json(402, { error: 'Not enough credits.', need: SHEET_COST, code: 'NO_CREDITS' });
     cost = SHEET_COST;
 
@@ -95,10 +97,10 @@ exports.handler = async (event) => {
 
     // Carry the avatar id inside `prompt` so job-status can save the sheet onto the
     // avatar without depending on an extra jobs column.
-    await db.from('jobs').insert({ request_id: id, user_id: user.id, kind: 'modelsheet', model, prompt: 'MODELSHEET::' + avatarId, aspect: '1:1', credits: SHEET_COST, status: 'processing' });
+    await db.from('jobs').insert({ credit_debit_id: debitId, request_id: id, user_id: user.id, kind: 'modelsheet', model, prompt: 'MODELSHEET::' + avatarId, aspect: '1:1', credits: SHEET_COST, status: 'processing' });
     return json(200, { request_id: id, credits: balance });
   } catch (e) {
-    try { if (db && user && cost && !e.uncertain) await require('./_openai-direct').refund(db,user.id,cost); } catch (_) {}
+    try { if (db && user && cost && !e.uncertain) await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
     return json(502, { error: (e && e.message) || 'Could not start model sheet', refunded: e.uncertain ? 0 : cost });
   }
 };

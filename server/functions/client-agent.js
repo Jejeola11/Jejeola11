@@ -1,4 +1,5 @@
 'use strict';
+const wallet=require('./_fuse-credit-wallet');
 const {admin,getUser,json}=require('./_supabase');
 const agent=require('./_client-agent-v2');
 const conversation=require('./_client-agent-conversation');
@@ -13,7 +14,7 @@ exports.handler=async event=>{
   let body;try{if((event.body||'').length>1000000)return response(413,{error:'This request is too large.'});body=JSON.parse(event.body||'{}');if(!body||typeof body!=='object')return response(400,{error:'Invalid request'});if(body.action!=='save-portfolio'&&(event.body||'').length>70000)return response(413,{error:'Please shorten your assignments.'})}catch{return response(400,{error:'Invalid request'})}
   const db=admin();
   try{
-    const [account,grants]=await Promise.all([db.from('profiles').select('is_admin').eq('id',user.id).maybeSingle(),db.from('module_unlocks').select('module_key').eq('user_id',user.id)]);
+    const [account,grants]=await Promise.all([db.from('profiles').select('is_admin').eq('id',user.id).maybeSingle(),db.from('academy_entitlements').select('module_key').eq('user_id',user.id)]);
     if(account.error||grants.error)throw account.error||grants.error;
     const owned=new Set((grants.data||[]).map(row=>row.module_key));
     const allowed=account.data?.is_admin||['money','ai-video-client-challenge','atelier-starter','atelier-creator','atelier-empire','atelier-full'].some(key=>owned.has(key));
@@ -26,7 +27,7 @@ exports.handler=async event=>{
         db.from('client_agent_profiles').select('*').eq('user_id',user.id).maybeSingle(),
         db.from('client_prospects').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(300),
         db.from('client_agent_jobs').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(5),
-        db.from('profiles').select('credits').eq('id',user.id).single(),
+        db.from('fuse_credit_balances').select('credits').eq('id',user.id).single(),
         db.from('client_agent_followups').select('id,prospect_id,due_at,status,draft,sent_at,last_error').eq('user_id',user.id).order('created_at',{ascending:false}).limit(300),
         loadPortfolio(db,user)
       ]);for(const r of [profile,prospects,jobs,balance,followups])if(r.error)throw r.error;
@@ -160,7 +161,7 @@ exports.handler=async event=>{
       if(!subject||!email||!instructions)return response(400,{error:'Add your subject, email draft and rewrite notes.'});
       const [prospect,balance]=await Promise.all([
         db.from('client_prospects').select('brand_name').eq('user_id',user.id).eq('id',body.id).maybeSingle(),
-        db.from('profiles').select('credits,is_admin').eq('id',user.id).single()
+        db.from('fuse_credit_balances').select('credits,is_admin').eq('id',user.id).single()
       ]);
       if(prospect.error||balance.error)throw prospect.error||balance.error;
       if(!prospect.data)return response(404,{error:'Prospect not found'});
@@ -175,7 +176,7 @@ exports.handler=async event=>{
       const nextSubject=agent.clean(result.subject,180).replace(/[\r\n]+/g,' ');
       const nextEmail=agent.clean(result.email,6000);
       if(!nextSubject||!nextEmail)throw Error('Empty rewritten email');
-      const spent=await db.rpc('spend_credits',{uid:user.id,amount:REWRITE_COST});
+      const spent=await wallet.spend(db,user.id,REWRITE_COST);
       if(spent.error)throw spent.error;
       if(spent.data==null)return response(402,{error:'You need 1 credit to rewrite an email.'});
       return response(200,{subject:nextSubject,email:nextEmail,credits:spent.data});

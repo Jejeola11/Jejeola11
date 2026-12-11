@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/tool-generate   (utility tools — async submit)
 // Auth required. Body: { slug, image_url, prompt? }
@@ -27,6 +28,7 @@ function muapiError(j, status) {
 }
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   let db, user, cost = 0;
   try {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
@@ -41,7 +43,7 @@ exports.handler = async (event) => {
     if (!srcUrl) return json(400, { error: 'Upload an image first.' });
 
     db = admin();
-    const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+    const { data: balance } = await wallet.spend(db,user.id,cost,debitId);
     if (balance === null) return json(402, { error: 'Not enough credits.', code: 'NO_CREDITS' });
 
     // Re-host the input so either engine can fetch it, then SUBMIT (no polling here).
@@ -63,10 +65,10 @@ exports.handler = async (event) => {
     }
     if (!id) throw new Error('Engine did not start the job');
 
-    await db.from('jobs').insert({ request_id: id, user_id: user.id, kind: 'tool', model: slug, credits: cost, status: 'processing' });
+    await db.from('jobs').insert({ credit_debit_id: debitId, request_id: id, user_id: user.id, kind: 'tool', model: slug, credits: cost, status: 'processing' });
     return json(200, { request_id: id, credits: balance });
   } catch (e) {
-    try { if (db && user && cost) await db.rpc('add_credits', { uid: user.id, amount: cost, why: 'refund' }); } catch (_) {}
+    try { if (db && user && cost) await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
     return json(502, { error: (e && e.message) || 'Tool failed', refunded: cost });
   }
 };

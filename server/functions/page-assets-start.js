@@ -116,7 +116,7 @@ exports.handler=async(event)=>{
       }catch(e){ errors.push((e&&e.message)||'Hero video could not start.'); }
     }
 
-    const bal=await db.from('profiles').select('credits').eq('id',user.id).maybeSingle();
+    const bal=await db.from('fuse_credit_balances').select('credits').eq('id',user.id).maybeSingle();
     return json(200,{
       ok:started.length>0,
       started,

@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/avatar-generate   (AI Avatar Studio — async submit)
 // Auth required. Body: { avatar_id, prompt, aspect, extra_refs[] }
@@ -38,6 +39,7 @@ function muapiError(j, status) {
 }
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   let db, user, cost = 0, AVATAR_COST;
   try {
     if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
@@ -88,7 +90,7 @@ exports.handler = async (event) => {
     AVATAR_COST=require('./_gpt-pricing').imageQuote(MODEL_WS,{prompt,aspect,referenceCount:refs.length}).credits;
     if(body.quote===true)return json(200,{credits:AVATAR_COST});
     if(body.accepted_credits!==AVATAR_COST)return json(409,{error:'Review the updated GPT credit quote.',credits:AVATAR_COST});
-    const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: AVATAR_COST });
+    const { data: balance } = await wallet.spend(db,user.id,AVATAR_COST,debitId);
     if (balance === null) return json(402, { error: 'Not enough credits.', need: AVATAR_COST, code: 'NO_CREDITS' });
     cost = AVATAR_COST;
 
@@ -116,10 +118,10 @@ exports.handler = async (event) => {
     }
     if (!id) throw new Error('Engine did not start the job');
 
-    await db.from('jobs').insert({ request_id: id, user_id: user.id, kind: 'avatar', model, prompt: scene, aspect, credits: AVATAR_COST, status: 'processing' });
+    await db.from('jobs').insert({ credit_debit_id: debitId, request_id: id, user_id: user.id, kind: 'avatar', model, prompt: scene, aspect, credits: AVATAR_COST, status: 'processing' });
     return json(200, { request_id: id, credits: balance });
   } catch (e) {
-    try { if (db && user && cost && !e.uncertain) await require('./_openai-direct').refund(db,user.id,cost); } catch (_) {}
+    try { if (db && user && cost && !e.uncertain) await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
     return json(502, { error: (e && e.message) || 'Could not start generation', refunded: e.uncertain ? 0 : cost });
   }
 };

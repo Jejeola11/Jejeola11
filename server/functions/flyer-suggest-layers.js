@@ -1,3 +1,4 @@
+const wallet=require('./_fuse-credit-wallet');
 // ============================================================
 // POST /.netlify/functions/flyer-suggest-layers   (Flyer Studio)
 // Body: { project_id }
@@ -17,6 +18,7 @@ const MODEL = 'claude-sonnet-4-5';
 const SYSTEM = `You are a senior flyer/poster art director looking at a generated hero visual. Suggest exactly 3-4 concrete, specific visual layer additions that would genuinely elevate THIS SPECIFIC image — lighting effects, props, textures, atmosphere, depth, framing. Each suggestion must be a short, ready-to-use edit instruction, written imperatively and specifically (e.g. "Add a warm rim light behind the subject's left edge" — never a vague note like "improve the lighting"). Base every suggestion on what is actually visible in the image, not generic advice that could apply to any flyer. Reply with ONLY the suggestions, one per line, each starting with a dash — no preamble, no explanation, nothing else.`;
 
 exports.handler = async (event) => {
+  const debitId=wallet.newDebit();
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
   if (!hasWaveSpeed()) return json(503, { error: 'Flyer Studio is being connected (WAVESPEED_KEY missing).' });
 
@@ -42,19 +44,20 @@ exports.handler = async (event) => {
     return json(403, { error: 'This requires a subscription.', code: 'PLAN_REQUIRED' });
   }
 
-  const { data: balance } = await db.rpc('spend_credits', { uid: user.id, amount: cost });
+  const { data: balance } = await wallet.spend(db,user.id,cost,debitId);
   if (balance === null) return json(402, { error: 'Not enough credits.', code: 'NO_CREDITS' });
 
   try {
     const id = 'wsllm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
     await db.from('jobs').insert({
+      credit_debit_id: debitId,
       request_id: id, user_id: user.id, kind: 'flyer-suggest-layers', model: encodeModelImage(MODEL, project.hero_image_url), prompt: SYSTEM, credits: cost,
       status: 'processing', project_id: projectId,
     });
     triggerTextWorker(id);
     return json(200, { request_id: id, credits: balance });
   } catch (e) {
-    try { await db.rpc('add_credits', { uid: user.id, amount: cost, why: 'refund' }); } catch (_) {}
+    try { await wallet.refund(db,user.id,cost,debitId); } catch (_) {}
     return json(502, { error: e.message || 'Could not get suggestions', refunded: cost });
   }
 };

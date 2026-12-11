@@ -87,7 +87,7 @@ test('featured requests use one regular-price credit check and submit to WaveSpe
  const charged=[],records=[],sent=[];
  supabase.getUser=async()=>({id:'student'});
  supabase.admin=()=>({
-  rpc:async(action,payload)=>{assert.equal(action,'spend_credits');charged.push(payload.amount);return {data:42};},
+  rpc:async(action,payload)=>{assert.equal(action,'spend_fuse_credits');charged.push(payload);return {data:42};},
   from:table=>({insert:async row=>{assert.equal(table,'jobs');records.push(row);return {};}})
  });
  wave.catalogue=async()=>[model];
@@ -108,7 +108,9 @@ test('featured requests use one regular-price credit check and submit to WaveSpe
   assert.equal(charged.length,0);
   const submit=await invoke({accepted_credits:regular});
   assert.equal(JSON.parse(submit.body).request_id,'ws:layer-result');
-  assert.deepEqual(charged,[regular]);
+  assert.equal(charged.length,1);
+  assert.equal(charged[0].amount,regular);
+  assert.equal(records[0].credit_debit_id,charged[0].debit_id);
   assert.equal(records[0].kind,'image');
   assert.equal(sent.length,1);
   assert.deepEqual(sent.at(-1).request,{...request.inputs,resolution:'1k'});
