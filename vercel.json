@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/[fn].js": {
-      "includeFiles": "server/functions/**",
+      "includeFiles": "{server/functions/**,atelier-v2/academy-prices.js}",
       "maxDuration": 60
     },
     "api/project-media.js": {

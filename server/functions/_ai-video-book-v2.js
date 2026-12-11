@@ -718,7 +718,7 @@ module.exports = [
     "links": [
       [
         "Explore the AI UGC course",
-        "https://nestuge.com/academy_ugc_offer"
+        "https://fuseatelier.com/atelier-v2/learn.html?buy=video"
       ]
     ],
     "note": "Want deeper creator-style production training? The AI UGC course is optional. Check the current price and inclusions on checkout."
@@ -1186,11 +1186,11 @@ module.exports = [
       ],
       [
         "Explore the AI UGC course",
-        "https://nestuge.com/academy_ugc_offer"
+        "https://fuseatelier.com/atelier-v2/learn.html?buy=video"
       ],
       [
         "Explore the 14-Day Challenge",
-        "https://nestuge.com/14-days-challenge"
+        "https://fuseatelier.com/challenge"
       ]
     ],
     "note": "Community access is included. Separate courses and the challenge have their own checkout terms; they are not automatically included unless your purchase offer explicitly says so."

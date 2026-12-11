@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const funnel=require('../atelier-v2/course-funnel');
+const academyPrices=require('../atelier-v2/academy-prices');
 const source=fs.readFileSync(require.resolve('../atelier-v2/learn.js'),'utf8');
 const offer='/atelier-v2/ocean-eyes-halloween.html?ref=d65a950a#page-6';
 const buy=funnel.checkoutURL('video',offer,'?ref=d65a950a');
@@ -9,7 +10,7 @@ async function academy(search,{signedIn=false,keys=[],apiError=false}={}){
  const status={textContent:'',after:b=>buttons.push(b)};
  const sb={auth:{getSession:async()=>({data:{session:signedIn?{user:{id:'buyer',email:'buyer@example.com'}}:null}}),getUser:async()=>({data:{user:{id:'buyer'}}}),onAuthStateChange(){}},from:table=>({select(){return this},eq(){return table==='profiles'?this:Promise.resolve({data:keys.map(module_key=>({module_key}))})},maybeSingle:async()=>({data:{is_admin:false}})})};
  const document={querySelectorAll:()=>[],getElementById:id=>id==='courseStatus'?status:null,querySelector:()=>null,createElement:()=>({addEventListener(type,fn){this.click=fn}})};
- vm.runInNewContext(source,{document,window:{},FuseCourseFunnel:funnel,Fuse:{client:async()=>sb,api:async(path,body)=>{payments.push([path,body]);if(apiError)throw Error('Checkout unavailable');return {authorization_url:'https://checkout.paystack.com/test-checkout'}}},location:{pathname:'/atelier-v2/learn.html',search,assign:url=>nav.push(['assign',url]),replace:url=>nav.push(['replace',url])},URL,URLSearchParams,Set,console});
+ vm.runInNewContext(source,{document,window:{FuseAcademyPrices:academyPrices},FuseCourseFunnel:funnel,Fuse:{client:async()=>sb,api:async(path,body)=>{payments.push([path,body]);if(apiError)throw Error('Checkout unavailable');return {authorization_url:'https://checkout.paystack.com/test-checkout'}}},location:{pathname:'/atelier-v2/learn.html',search,assign:url=>nav.push(['assign',url]),replace:url=>nav.push(['replace',url])},URL,URLSearchParams,Set,console});
  await new Promise(r=>setImmediate(r));
  return {nav,payments,buttons,status};
 }
@@ -55,9 +56,9 @@ test('return URLs cannot point off-site or back into automatic checkout',()=>{
 });
 test('all three tutorial entry pages embed the live AI Influencer course offer',()=>{
  const offer=fs.readFileSync(require.resolve('../influencer/index.html'),'utf8');
- assert(offer.includes('₦9,900'),'course price must be displayed on the linked offer');
- assert(offer.includes('learn.html?buy=influencer'),'linked offer must provide course checkout');
- assert(offer.includes('AI generation credits are purchased separately.'),'course pricing must not imply video-generation credits are included');
+ assert(offer.includes('data-course-price'),'course price must be displayed on the linked offer');
+ assert(offer.includes('https://wa.me/'),'linked offer must provide the WhatsApp purchase route');
+ assert(offer.includes('Includes 30 Fuse Credits'),'the offer should reflect the current starter-credit grant');
  for(const name of ['ocean-eyes-halloween','free-ai-tutorial','free-prompts-workflows']){
   const html=fs.readFileSync(require.resolve('../atelier-v2/'+name+'.html'),'utf8');
   assert(html.includes('id="course-offer"'),name+' contains offer target');

@@ -1,13 +1,14 @@
 const {PACKS:CREDIT_PACKS}=require('./credit-pricing');
 const {PACKS:LEGACY_PACKS}=require('./_packs');
+const {regular}=require('../../atelier-v2/academy-prices');
 const ACADEMY=Object.freeze({
- 'academy-design':{label:'Design & Flyers',amount_naira:20000,credits:0,kind:'course',course:'design'},
- 'academy-video':{label:'AI UGC & Influencer',amount_naira:35000,credits:0,kind:'course',course:'video'},
- 'academy-influencer':{label:'Create & Monetize Viral AI Influencers',amount_naira:15000,credits:0,kind:'course',course:'influencer'},
- 'academy-landing':{label:'Landing Page Design',amount_naira:30000,credits:0,kind:'course',course:'landing'},
- 'academy-money':{label:'Money Engine',amount_naira:25000,credits:0,kind:'course',course:'money'},
- 'academy-challenge':{label:'14-Day AI Video Client Challenge',amount_naira:25000,credits:0,kind:'course',course:'challenge'},
- 'academy-ebook':{label:'Zero To First 10 Million With AI Video',amount_naira:9900,credits:0,kind:'course',course:'ebook'}
+ 'academy-design':{label:'Design & Flyers',amount_naira:regular.design,credits:0,kind:'course',course:'design'},
+ 'academy-video':{label:'AI UGC & Influencer',amount_naira:regular.video,credits:0,kind:'course',course:'video'},
+ 'academy-influencer':{label:'Create & Monetize Viral AI Influencers',amount_naira:regular.influencer,credits:0,kind:'course',course:'influencer'},
+ 'academy-landing':{label:'Landing Page Design',amount_naira:regular.landing,credits:0,kind:'course',course:'landing'},
+ 'academy-money':{label:'Money Engine',amount_naira:regular.money,credits:0,kind:'course',course:'money'},
+ 'academy-challenge':{label:'14-Day AI Video Client Challenge',amount_naira:regular.challenge,credits:0,kind:'course',course:'challenge'},
+ 'academy-ebook':{label:'Zero To First 10 Million With AI Video',amount_naira:regular.ebook,credits:0,kind:'course',course:'ebook'}
 });
 const blackFriday = require('./_black-friday');
 const BUNDLES={'academy-bundle-2':{label:'Choose Any 2 Courses',amount_naira:40000,credits:0,kind:'course',course:'bundle',count:2},'academy-bundle-4':{label:'Choose Any 4 Courses',amount_naira:75000,credits:0,kind:'course',course:'bundle',count:4}};

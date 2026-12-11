@@ -7,7 +7,7 @@
   // Only server-owned product IDs are sent to Paystack checkout.
   const checkoutUrls={ebook:'academy-ebook',challenge:'academy-challenge',money:'academy-money',video:'academy-video',influencer:'academy-influencer',landing:'academy-landing',design:'academy-design'};
   const params=new URLSearchParams(location.search);
-  const emailDiscount=false;
+  const prices=window.FuseAcademyPrices;
   const returnTo=FuseCourseFunnel.safeReturn(params.get('return')||(params.has('buy')?'/atelier-v2/free-prompts-workflows.html#course-offer':location.pathname));
   function signupToBuy(course){
     const checkout=FuseCourseFunnel.checkoutURL(course,returnTo,location.search);
@@ -17,11 +17,10 @@
   async function openCheckout(course){
     if(checkoutBusy)return;
     checkoutBusy=true;pendingCourse=course;retry.hidden=true;
-    const discounted=course==='influencer'&&emailDiscount;
-    status.textContent='Opening secure Paystack checkout for '+courseMeta[course].name+' · ₦'+(discounted?6930:courseMeta[course].price).toLocaleString('en-NG')+'…';
+    const expected=prices.amount(course);
+    status.textContent='Opening secure Paystack checkout for '+courseMeta[course].name+' · '+prices.naira(expected)+'…';
     try{
-      const out=await Fuse.api('paystack-init',{pack:checkoutUrls[course],...(discounted?{coupon:'EMAIL30'}:{})});
-      if(discounted&&Number(out.amount_naira)!==30000)throw Error('Your 30% discount could not be verified. No payment was started.');
+      const out=await Fuse.api('paystack-init',{pack:checkoutUrls[course],expected_amount_naira:expected});
       const url=new URL(out.authorization_url);
       if(url.protocol!=='https:'||url.hostname!=='checkout.paystack.com')throw Error('Could not open secure Paystack checkout. Please try again.');
       location.assign(url.href);
@@ -55,16 +54,14 @@
   };
 
   const courseMeta={
-    design:{name:'Design & Flyers',price:20000,href:'academy-v2.html?course=design'},
-    video:{name:'AI UGC & Influencer',price:35000,href:'academy-v2.html?course=video'},
-    influencer:{name:'Create & Monetize Viral AI Influencers',price:15000,href:'influencer-course.html'},
-    landing:{name:'Landing Page Design',price:30000,href:'academy-v2.html?course=landing'},
-    money:{name:'Money Engine',price:25000,href:'academy-v2.html?course=money'},
-    challenge:{name:'14-Day AI Video Client Challenge',price:25000,href:'academy-v2.html?course=challenge'},
-    ebook:{name:'Zero To First 10 Million With AI Video',price:9900,href:'ai-video-book.html'}
+    design:{name:'Design & Flyers',href:'academy-v2.html?course=design'},
+    video:{name:'AI UGC & Influencer',href:'academy-v2.html?course=video'},
+    influencer:{name:'Create & Monetize Viral AI Influencers',href:'influencer-course.html'},
+    landing:{name:'Landing Page Design',href:'academy-v2.html?course=landing'},
+    money:{name:'Money Engine',href:'academy-v2.html?course=money'},
+    challenge:{name:'14-Day AI Video Client Challenge',href:'academy-v2.html?course=challenge'},
+    ebook:{name:'Zero To First 10 Million With AI Video',href:'ai-video-book.html'}
   };
-
-  for(const offer of window.FuseAgentCourseOffers||[]){courseMeta[offer.key].price=offer.price;}
   let accessReady=false;
   let guest=false;
   let isFull=false;
@@ -90,8 +87,9 @@
       influencerFeature.hidden=activeCourseTab==='mine'&&!allowed;
       influencerFeature.dataset.courseAccess=allowed?'unlocked':'locked';
       const button=influencerFeature.querySelector('.tutorial-open-button');
-      button.innerHTML=allowed?'Tap Here <span aria-hidden="true">↗</span>':'Unlock For ₦30,000';
-      button.setAttribute('aria-label',allowed?'Open AI influencer course':'Unlock AI influencer course for ₦15,000');
+      const price=prices.naira(prices.amount('influencer'));
+      button.innerHTML=allowed?'Tap Here <span aria-hidden="true">↗</span>':'Unlock for '+price;
+      button.setAttribute('aria-label',allowed?'Open AI influencer course':'Unlock AI influencer course for '+price);
     }
     rows.forEach(row=>{
       const course=row.dataset.course;
@@ -104,7 +102,7 @@
       row.querySelector('.academy-lock-label')?.remove();
       row.href=guest?'#':allowed?meta.href:'#';
       const cta=row.querySelector('.academy-start');
-      if(cta) cta.textContent=guest?'Sign up to unlock':allowed?'Start':'Unlock · ₦'+meta.price.toLocaleString('en-NG');
+      if(cta) cta.textContent=allowed?'Start':'Unlock · '+prices.naira(prices.amount(course));
     });
     // Keep the authored course order; the free Steal My Prompts feature stays first in both tabs.
   }
@@ -152,7 +150,7 @@
       button.classList.remove('unlock-nudge');
       void button.offsetWidth;
       button.classList.add('unlock-nudge');
-      document.getElementById('influencerCourseStatus').textContent='Unlock this course for ₦15,000 to start.';
+      document.getElementById('influencerCourseStatus').textContent='Unlock this course for '+prices.naira(prices.amount('influencer'))+' to start.';
     });
     button.addEventListener('click',async event=>{
       if(influencerFeature.dataset.courseAccess==='unlocked')return;
