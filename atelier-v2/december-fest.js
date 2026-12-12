@@ -49,7 +49,7 @@
 
   const styles = document.createElement('link');
   styles.rel = 'stylesheet';
-  styles.href = '/atelier-v2/december-fest.css?v=6';
+  styles.href = '/atelier-v2/december-fest.css?v=7';
 
   const browsingAcademy = page === 'learn.html' && query.get('from') === 'fest';
   let nextShow = Date.now() + (browsingAcademy ? repeatMs : 0);
