@@ -239,6 +239,23 @@
       box-shadow:7px 9px 0 #b5e1d845;
       transform:rotate(-9deg);
     }
+    .flyer-attachments {margin-top:20px;min-width:0}
+    .flyer-attachments h2 {margin:0 0 12px;font-size:clamp(16px,3vw,20px)}
+    .flyer-upload {width:100%;margin:0;min-height:152px;padding:20px 12px;color:inherit}
+    .flyer-upload:not([hidden]) {display:grid;place-content:center;justify-items:center;gap:10px}
+    .flyer-upload strong {font-weight:650}
+    .flyer-upload small {color:#a9bfbd}
+    .flyer-upload .remix-icon svg {width:20px;height:20px}
+    .flyer-tiles:not([hidden]) {
+      display:flex;gap:12px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x proximity;
+    }
+    .flyer-tiles > * {
+      flex:0 0 clamp(104px,42%,154px);aspect-ratio:4/5;scroll-snap-align:start;
+    }
+    .flyer-tiles .remix-add {padding:0}
+    .flyer-tiles .remix-remove {top:6px;bottom:auto}
+    .flyer-upload-status {margin:6px 0 0;font-size:13px;color:#c1d4d0}
+    .flyer-upload-status:empty {margin:0}
     @media(max-width:480px){.flyer-banner{border-radius:14px}}
   </style>
   <link rel="stylesheet" href="influencer-create.css?v=11">
@@ -301,6 +318,32 @@
           <h2>GENERATE STUNNING VISUALS WITH FLYER STUDIO</h2>
         </div>
       </div>
+      <section class="flyer-attachments" data-flyer-limit="3" aria-labelledby="flyerReferencesTitle">
+        <h2 id="flyerReferencesTitle">Add References</h2>
+        <input type="file" accept="image/*" multiple hidden>
+        <button type="button" class="remix-upload flyer-upload">
+          <span class="remix-icons" aria-hidden="true">
+            <span class="remix-icon" data-flyer-icon="poster"></span><span class="remix-icon" data-flyer-icon="layout"></span><span class="remix-icon" data-flyer-icon="palette"></span>
+          </span>
+          <strong>Add Your Flyer Inspirations</strong>
+          <small>Up to 3 Images</small>
+        </button>
+        <div class="flyer-tiles" hidden></div>
+        <p class="flyer-upload-status" role="status"></p>
+      </section>
+      <section class="flyer-attachments" data-flyer-limit="10" aria-labelledby="flyerResourcesTitle">
+        <h2 id="flyerResourcesTitle">Add Resources</h2>
+        <input type="file" accept="image/*" multiple hidden>
+        <button type="button" class="remix-upload flyer-upload">
+          <span class="remix-icons" aria-hidden="true">
+            <span class="remix-icon" data-flyer-icon="photo"></span><span class="remix-icon" data-flyer-icon="product"></span><span class="remix-icon" data-flyer-icon="logo"></span>
+          </span>
+          <strong>Add Resources you want to use in your flyer.</strong>
+          <small>Up to 10 images</small>
+        </button>
+        <div class="flyer-tiles" hidden></div>
+        <p class="flyer-upload-status" role="status"></p>
+      </section>
     </section>
     <section class="create-agent" aria-label="Start creating">
       <div class="create-agent-brand"><img src="/atelier-v2/create-media/fuse-logo.webp" alt="">Fuse Atelier</div>
@@ -517,6 +560,76 @@
       }else card?.focus();
     }
     document.getElementById('flyerStudioBack').onclick=()=>setFlyerStudio(false);
+
+    const flyerIcons={
+      poster:'M6 3h12v18H6z M9 7h6 M9 11h6 M9 15h4',
+      layout:'M3 4h18v16H3z M3 9h18 M11 9v11',
+      palette:'M12 3a9 9 0 0 0 0 18h1a2 2 0 0 0 2-2c0-1-1-2-1-3s1-2 2-2h2a3 3 0 0 0 3-3c0-4-4-8-9-8z M7.5 10h.1 M10 7h.1 M14 7h.1 M17 10h.1',
+      photo:'M3 4h18v16H3z M3 17l5-5 4 4 3-3 6 5 M16 9h.1',
+      product:'m12 3 8 4v10l-8 4-8-4V7z M4 7l8 4 8-4 M12 11v10',
+      logo:'m12 3 3 5 6 1-4 5 1 6-6-3-6 3 1-6-4-5 6-1z'
+    };
+    flyerStudio.querySelectorAll('[data-flyer-icon]').forEach(icon=>{
+      icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+flyerIcons[icon.dataset.flyerIcon]+'"/></svg>';
+    });
+    flyerStudio.querySelectorAll('[data-flyer-limit]').forEach(group=>{
+      const limit=Number(group.dataset.flyerLimit);
+      const input=group.querySelector('input');
+      const empty=group.querySelector('.flyer-upload');
+      const tiles=group.querySelector('.flyer-tiles');
+      const status=group.querySelector('[role="status"]');
+      const images=[];
+      empty.onclick=()=>input.click();
+
+      function renderTiles(){
+        empty.hidden=images.length>0;
+        tiles.hidden=images.length===0;
+        tiles.replaceChildren();
+        for(const image of images){
+          const tile=document.createElement('div');
+          tile.className='remix-tile';
+          const preview=document.createElement('img');
+          preview.src=image.url;
+          preview.alt=image.file.name;
+          const remove=document.createElement('button');
+          remove.type='button';
+          remove.className='remix-remove';
+          remove.textContent='×';
+          remove.setAttribute('aria-label','Remove '+image.file.name);
+          remove.onclick=()=>{
+            const index=images.indexOf(image);
+            images.splice(index,1);
+            URL.revokeObjectURL(image.url);
+            status.textContent='';
+            renderTiles();
+            (tiles.querySelectorAll('button')[index]||tiles.querySelector('button:last-of-type')||empty).focus();
+          };
+          tile.append(preview,remove);
+          tiles.append(tile);
+        }
+        if(images.length>0&&images.length<limit){
+          const add=document.createElement('button');
+          add.type='button';
+          add.className='remix-add';
+          add.textContent='+';
+          add.setAttribute('aria-label',group.querySelector('h2').textContent);
+          add.onclick=()=>input.click();
+          tiles.append(add);
+        }
+      }
+      input.onchange=()=>{
+        const selected=Array.from(input.files);
+        input.value='';
+        if(!selected.length)return;
+        const imageFiles=selected.filter(file=>file.type.startsWith('image/'));
+        const available=limit-images.length;
+        for(const file of imageFiles.slice(0,available))images.push({file,url:URL.createObjectURL(file)});
+        status.textContent=imageFiles.length>available?'This section holds up to '+limit+' images.':imageFiles.length<selected.length?'Choose image files for this section.':'';
+        renderTiles();
+        tiles.scrollLeft=tiles.scrollWidth;
+        (tiles.querySelector('.remix-add')||tiles.lastElementChild?.querySelector('button')||empty).focus({preventScroll:true});
+      };
+    });
 
     function render(){
       const grid=document.getElementById('createGrid');
