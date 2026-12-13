@@ -33,7 +33,7 @@ if(design){
       cloneLesson(old,'flyer-2_4','Module 2.4 - The Mistakes That Scream "Beginner"')
     ]},
     {key:'flyer-m3',title:'Module 3',lessons:[
-      cloneLesson(old,'flyer-3_1','Module 3.1 - Research First: Building Your Reference Board'),
+      cloneLesson(old,'flyer-3_1','Module 3.1 - Create Event Flyer With Chatgpt'),
       cloneLesson(old,'flyer-3_2','Module 3.2 - Use Your References To Create Your First Flyer'),
       cloneLesson(old,'flyer-3_3','Module 3.3 - Create A Course Flyer'),
       cloneLesson(old,'flyer-3_4','Module 3.4 - The Final Polish on Lightroom')
