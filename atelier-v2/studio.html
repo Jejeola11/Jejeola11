@@ -401,7 +401,7 @@
       </section>
       <section class="flyer-attachments" aria-labelledby="flyerPromptTitle">
         <h2 id="flyerPromptTitle"><label for="flyerPrompt">Add Prompt</label></h2>
-        <p class="flyer-prompt-help" id="flyerPromptHelp">You can start with a prompt alone. If you add images, type a tag like <strong>@reference_1</strong> or <strong>@resource_1</strong> to describe how to use an image. Tap any uploaded image to insert its tag at the cursor.</p>
+        <p class="flyer-prompt-help" id="flyerPromptHelp">Start with a prompt, uploaded images, or both. To direct how an image is used, type a tag like <strong>@reference_1</strong> or <strong>@resource_1</strong> to describe how to use an image. Tap any uploaded image to insert its tag at the cursor.</p>
         <textarea id="flyerPrompt" aria-describedby="flyerPromptHelp" placeholder="Describe the flyer you want to create"></textarea>
       </section>
       <div class="remix-actions">
@@ -727,15 +727,39 @@
     flyerFormat.querySelector('[value="gif"]').disabled=true;
 
     const flyerAssets=new Map();
-    let flyerBusy=false,flyerQuote=null;
+    let flyerBusy=false,flyerQuote=null,flyerQuoteTimer,flyerQuoteVersion=0;
+    const hasFlyerInput=()=>!!flyerPrompt.value.trim()||[...flyerAssets.values()].some(images=>images.length);
+    const getFlyerAssets=()=>[...flyerAssets].flatMap(([prefix,images])=>images.map((image,index)=>({image,tag:'@'+prefix+'_'+(index+1)})));
+    const getFlyerBatch=()=>Number(document.getElementById('flyerBatch').value);
+
+    async function quoteFlyer(request){
+      const quote=await Fuse.api('wavespeed-run',{...request,quote:true});
+      if(!Number.isSafeInteger(quote.credits)||quote.credits<1)throw Error('Could not calculate credits. Try again.');
+      return quote.credits;
+    }
 
     function refreshFlyerGenerate(){
+      clearTimeout(flyerQuoteTimer);
+      const version=++flyerQuoteVersion;
       flyerQuote=null;
-      flyerGenerate.disabled=flyerBusy||!flyerPrompt.value.trim();
-      if(!flyerBusy){
-        flyerGenerate.textContent='Generate';
-        flyerGenerateStatus.textContent='';
-      }
+      const ready=hasFlyerInput();
+      flyerGenerate.disabled=flyerBusy||!ready;
+      if(flyerBusy)return;
+      flyerGenerate.textContent='Generate';
+      flyerGenerateStatus.textContent='';
+      if(!ready)return;
+      flyerQuoteTimer=setTimeout(async()=>{
+        try{
+          const credits=await quoteFlyer(flyerRequest(getFlyerAssets()));
+          if(version!==flyerQuoteVersion||flyerBusy)return;
+          flyerQuote=credits;
+          const total=getFlyerBatch()*credits;
+          flyerGenerate.textContent='Generate ✦ '+total;
+          flyerGenerateStatus.textContent=total+' Fuse credits for this generation.';
+        }catch{
+          // An explicit Generate tap can retry the quote and show the error.
+        }
+      },300);
     }
     flyerPrompt.addEventListener('input',refreshFlyerGenerate);
     flyerOptions.addEventListener('change',refreshFlyerGenerate);
@@ -747,11 +771,14 @@
         if(position<0)throw Error('Upload an image for '+mention+' or remove that tag.');
         return 'Image '+(position+1);
       });
-      if(assets.length){
-        const roles=assets.map(({tag},index)=>'Image '+(index+1)+' is '+(tag.startsWith('@reference')?'flyer style inspiration.':'a visual resource for the flyer.'));
-        prompt=roles.join(' ')+'\n\n'+prompt;
-      }
       const workflow=designWorkflows[designWorkflow];
+      if(assets.length){
+        const roles=assets.map(({tag},index)=>'Image '+(index+1)+' is '+(tag.startsWith('@reference')?'a visual reference for the composition and style.':'a visual resource to use in the design.'));
+        const direction=workflow.direction
+          ?'Use the uploaded visuals as the basis for the animation. Preserve the main subject and use subtle, natural motion that fits the scene.'
+          :'Create a polished flyer using the supplied visuals. Preserve their key details and avoid inventing text.';
+        prompt=roles.join(' ')+'\n\n'+(prompt||direction);
+      }
       if(workflow.direction)prompt=workflow.direction+'\n\n'+prompt;
       const model='openai/gpt-image-2.6-sunburst/'+(assets.length?'edit':'text-to-image');
       const aspect=document.getElementById('flyerAspect').value;
@@ -886,11 +913,13 @@
     }
 
     flyerGenerate.onclick=async()=>{
-      if(flyerBusy)return;
-      const assets=[...flyerAssets].flatMap(([prefix,images])=>images.map((image,index)=>({image,tag:'@'+prefix+'_'+(index+1)})));
+      if(flyerBusy||!hasFlyerInput())return;
+      clearTimeout(flyerQuoteTimer);
+      flyerQuoteVersion++;
+      const assets=getFlyerAssets();
       const format=flyerFormat.value;
       const extendLoop=format==='gif'&&extendDesignLoop.checked;
-      const batch=Number(document.getElementById('flyerBatch').value);
+      const batch=getFlyerBatch();
       const accepted=flyerQuote;
       flyerBusy=true;
       flyerGenerate.disabled=true;
@@ -901,9 +930,7 @@
         let request=flyerRequest(assets);
         if(!accepted){
           flyerGenerateStatus.textContent='Calculating credits…';
-          const quote=await Fuse.api('wavespeed-run',{...request,quote:true});
-          if(!Number.isSafeInteger(quote.credits)||quote.credits<1)throw Error('Could not calculate credits. Try again.');
-          flyerQuote=quote.credits;
+          flyerQuote=await quoteFlyer(request);
           message='Tap Generate to use '+(batch*flyerQuote)+' Fuse credits.';
         }else{
           if(assets.some(({image})=>!image.uploadUrl)){
@@ -918,10 +945,9 @@
             }
           }
           request=flyerRequest(assets,true);
-          const quote=await Fuse.api('wavespeed-run',{...request,quote:true});
-          if(!Number.isSafeInteger(quote.credits)||quote.credits<1)throw Error('Could not calculate credits. Try again.');
-          if(quote.credits!==accepted){
-            flyerQuote=quote.credits;
+          const credits=await quoteFlyer(request);
+          if(credits!==accepted){
+            flyerQuote=credits;
             message='Credit price updated. Tap Generate to use '+(batch*flyerQuote)+' Fuse credits.';
           }else{
             flyerQuote=null;
@@ -933,16 +959,18 @@
               saveFlyerJob(job.request_id,request);
               void showFlyerResult(job.request_id,format,started,extendLoop);
             }
-            message=started===1?'Flyer submitted.':'Submitted '+started+' flyers.';
+            flyerQuote=accepted;
+            message=started===1?'Generation submitted.':'Submitted '+started+' generations.';
           }
         }
       }catch(error){
         flyerQuote=null;
-        message=(started?'Submitted '+started+' of '+batch+' flyers. ':'')+(error.message||'Could not create your flyer.');
+        const reason=error.message||'Could not start your generation.';
+        message=(started?'Submitted '+started+' of '+batch+' generations. ':'')+(/wavespeed|higgsfield|provider balance/i.test(reason)?'Generation is temporarily unavailable. Please try again shortly.':reason);
       }finally{
         controls.forEach(control=>control.disabled=false);
         flyerBusy=false;
-        flyerGenerate.disabled=!flyerPrompt.value.trim();
+        flyerGenerate.disabled=!hasFlyerInput();
         flyerGenerate.textContent=flyerQuote?'Generate ✦ '+(batch*flyerQuote):'Generate';
         flyerGenerateStatus.textContent=message;
       }
