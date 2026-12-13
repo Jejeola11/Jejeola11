@@ -25,7 +25,7 @@
   const HERO = [vid('work-11'), vid('work-21'), vid('work-16'), vid('work-09')];
 
   const FEATURES = [
-    { title: 'Flyer Studio', tag: 'Rebuilt', desc: 'Describe it, and get a real layered design you can edit.', go: 'flyer', media: vid('work-02') },
+    { title: 'Design Studio', tag: 'Rebuilt', desc: 'Describe it, and get a real layered design you can edit.', go: 'flyer', media: vid('work-02') },
     { title: 'AI Videos & UGC', tag: 'Popular', desc: 'Ads and product films with no camera and no studio.', go: 'video', media: { src: S + 'vid-ugc-skincare.mp4', poster: '/atelier-site/assets/showcase/lamer-underwater.jpg' } },
     { title: 'Avatar Studio', tag: null, desc: 'Clone a face once, then create with it forever.', go: 'avatar', media: vid('work-01') },
   ];
@@ -34,7 +34,7 @@
 
   const STUDIOS = [
     { k: 'generate', n: 'Image', d: 'Every model, one place' },
-    { k: 'flyer', n: 'Flyer Studio', d: 'Layered designs' },
+    { k: 'flyer', n: 'Design Studio', d: 'Layered designs' },
     { k: 'video', n: 'Video', d: 'Motion from a still' },
     { k: 'avatar', n: 'Avatar Studio', d: 'Your digital twin' },
     { k: 'audio', n: 'Audio', d: 'Voice and narration' },
@@ -95,7 +95,7 @@
     hc.appendChild(el('p', 'fh-lede', 'Flyers, product films, AI avatars and full campaigns — generated, edited and exported in one place. No camera. No studio.'));
     const cta = el('div', 'fh-cta-row');
     const b1 = el('button', 'fh-btn', 'Start creating'); b1.onclick = () => go('generate');
-    const b2 = el('button', 'fh-btn ghost', 'Open Flyer Studio'); b2.onclick = () => go('flyer');
+    const b2 = el('button', 'fh-btn ghost', 'Open Design Studio'); b2.onclick = () => go('flyer');
     cta.appendChild(b1); cta.appendChild(b2);
     hc.appendChild(cta);
     hero.appendChild(hc);
@@ -153,14 +153,14 @@
     id: 'flyer-rebuild-2026-08',
     tag: 'NEW',
     title: 'ORGANISE, EDIT,\nCREATE TOGETHER',
-    body: 'Flyer Studio is rebuilt. Every element of a design is now its own layer — tap any of them and change it on its own.',
+    body: 'Design Studio is rebuilt. Every element of a design is now its own layer — tap any of them and change it on its own.',
     bullets: [
       'Real layers, not a flat picture',
       'Tap any text to retype, recolour or move it',
       'Regenerate one element without redoing the rest',
       'Type a change and only that layer is remade',
     ],
-    cta: 'Open Flyer Studio', go: 'flyer',
+    cta: 'Open Design Studio', go: 'flyer',
     media: vid('work-21'),
   };
 

@@ -18,7 +18,7 @@ const { hasWaveSpeed, encodeModelImage, triggerTextWorker } = require('./_provid
 
 const MODEL = 'claude-sonnet-4-5';
 
-const SYSTEM_PREAMBLE = `You are the senior creative director inside "Flyer Studio," an AI flyer/poster design tool. You run a real design process, out loud, in the chat, in three steps — you NEVER skip straight to generating without the user first seeing and approving a genuinely complete brief. A vague or partial brief is a failure — the user must be able to read the whole plan and know exactly what they're about to get.
+const SYSTEM_PREAMBLE = `You are the senior creative director inside "Design Studio," an AI flyer/poster design tool. You run a real design process, out loud, in the chat, in three steps — you NEVER skip straight to generating without the user first seeing and approving a genuinely complete brief. A vague or partial brief is a failure — the user must be able to read the whole plan and know exactly what they're about to get.
 
 STEP 1 — WRITE THE BRIEF. As soon as you know enough to work with (at minimum, what the flyer is for), write a COMPLETE brief in <BRIEF>, covering every line that's relevant — do not skip any:
 - Purpose / occasion — what this flyer is actually for
@@ -81,7 +81,7 @@ A short niche label you inferred, e.g. web3, fitness, real estate — or leave e
 exports.handler = async (event) => {
   const debitId=wallet.newDebit();
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
-  if (!hasWaveSpeed()) return json(503, { error: 'Flyer Studio is being connected (WAVESPEED_KEY missing).' });
+  if (!hasWaveSpeed()) return json(503, { error: 'Design Studio is being connected (WAVESPEED_KEY missing).' });
 
   const user = await getUser(event);
   if (!user) return json(401, { error: 'Please sign in again.' });
@@ -95,7 +95,7 @@ exports.handler = async (event) => {
   let plan = 'pro', isAdmin = false;
   try { const p = await getPlan(user.id); plan = p.plan; isAdmin = p.isAdmin; } catch (e) {}
   if (plan === 'free' && !isAdmin && !canUseFree(MODEL)) {
-    return json(403, { error: 'Flyer Studio\'s design assistant requires a subscription.', code: 'PLAN_REQUIRED' });
+    return json(403, { error: 'Design Studio\'s design assistant requires a subscription.', code: 'PLAN_REQUIRED' });
   }
 
   const db = admin();

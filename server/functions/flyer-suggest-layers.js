@@ -20,7 +20,7 @@ const SYSTEM = `You are a senior flyer/poster art director looking at a generate
 exports.handler = async (event) => {
   const debitId=wallet.newDebit();
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
-  if (!hasWaveSpeed()) return json(503, { error: 'Flyer Studio is being connected (WAVESPEED_KEY missing).' });
+  if (!hasWaveSpeed()) return json(503, { error: 'Design Studio is being connected (WAVESPEED_KEY missing).' });
 
   const user = await getUser(event);
   if (!user) return json(401, { error: 'Please sign in again.' });

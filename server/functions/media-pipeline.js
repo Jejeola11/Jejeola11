@@ -339,7 +339,7 @@ async function handleFlyerSpotFix(user, body) {
   const debitId=wallet.newDebit();
   let cost = 0;
   try {
-    if (!process.env.OPENAI_API_KEY && !process.env.MUAPI_KEY) return json(503, { error: 'Flyer Studio is being connected (MUAPI_KEY missing).' });
+    if (!process.env.OPENAI_API_KEY && !process.env.MUAPI_KEY) return json(503, { error: 'Design Studio is being connected (MUAPI_KEY missing).' });
 
     const projectId = body.project_id;
     const instruction = (body.instruction || '').trim();

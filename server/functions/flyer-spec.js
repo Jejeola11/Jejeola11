@@ -28,7 +28,7 @@ const MODEL = 'claude-sonnet-4-5';
 exports.handler = async (event) => {
   const debitId=wallet.newDebit();
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
-  if (!hasWaveSpeed()) return json(503, { error: 'Flyer Studio is being connected (WAVESPEED_KEY missing).' });
+  if (!hasWaveSpeed()) return json(503, { error: 'Design Studio is being connected (WAVESPEED_KEY missing).' });
 
   const user = await getUser(event);
   if (!user) return json(401, { error: 'Please sign in again.' });
@@ -43,7 +43,7 @@ exports.handler = async (event) => {
   let plan = 'pro', isAdmin = false;
   try { const p = await getPlan(user.id); plan = p.plan; isAdmin = p.isAdmin; } catch (e) {}
   if (plan === 'free' && !isAdmin && !canUseFree(MODEL)) {
-    return json(403, { error: 'Flyer Studio requires a subscription.', code: 'PLAN_REQUIRED' });
+    return json(403, { error: 'Design Studio requires a subscription.', code: 'PLAN_REQUIRED' });
   }
 
   const db = admin();

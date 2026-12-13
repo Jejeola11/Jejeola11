@@ -240,6 +240,18 @@
       box-shadow:7px 9px 0 #b5e1d845;
       transform:rotate(-9deg);
     }
+    .design-workflows {
+      display:flex;gap:8px;margin-top:16px;overflow-x:auto;padding:3px 2px 6px;
+    }
+    .design-workflows button {
+      flex:none;padding:8px 12px;border:1px solid #517877;border-radius:999px;
+      background:#092226;color:#edfdf9;font-size:13px;
+    }
+    .design-workflows button[aria-pressed="true"] {
+      background:var(--fuse-chrome);border-color:transparent;color:#001012;
+    }
+    .design-animation-settings input {width:min(37vw,150px);accent-color:#dfff4e}
+    .design-animation-settings output {font-size:13px;display:inline-block;min-width:3.5em;text-align:right}
     .flyer-attachments {margin-top:20px;min-width:0}
     .flyer-attachments h2 {margin:0 0 12px;font-size:clamp(16px,3vw,20px)}
     .flyer-upload {width:100%;margin:0;min-height:152px;padding:20px 12px;color:inherit}
@@ -341,14 +353,21 @@
     </section>
     <section id="flyerStudio" class="influencer-builder" aria-labelledby="flyerStudioTitle" hidden>
       <div class="influencer-heading">
-        <h1 id="flyerStudioTitle" tabindex="-1">Flyer Studio</h1>
+        <h1 id="flyerStudioTitle" tabindex="-1">Design Studio</h1>
         <button type="button" id="flyerStudioBack" class="influencer-back">Back to Create</button>
       </div>
       <div class="flyer-banner">
         <div class="flyer-banner-copy">
           <p>Fuse Atelier Studio</p>
-          <h2>GENERATE STUNNING VISUALS WITH FLYER STUDIO</h2>
+          <h2>GENERATE STUNNING VISUALS WITH DESIGN STUDIO</h2>
         </div>
+      </div>
+      <div class="design-workflows" role="group" aria-label="Design workflow">
+        <button type="button" data-design-workflow="still" aria-pressed="true">Flyer</button>
+        <button type="button" data-design-workflow="loop" aria-pressed="false">Loop Effect</button>
+        <button type="button" data-design-workflow="gif" aria-pressed="false">GIF</button>
+        <button type="button" data-design-workflow="cinemagraph" aria-pressed="false">Cinemagraph</button>
+        <button type="button" data-design-workflow="storyboard" aria-pressed="false">Animated Storyboard</button>
       </div>
       <section class="flyer-attachments" data-flyer-limit="3" data-flyer-tag="reference" aria-labelledby="flyerReferencesTitle">
         <h2 id="flyerReferencesTitle">Add References</h2>
@@ -383,18 +402,23 @@
       </section>
       <div class="remix-actions">
         <button type="button" class="influencer-generate" id="flyerGenerate" aria-describedby="flyerGenerateStatus" disabled>Generate</button>
-        <button type="button" id="flyerSettingsToggle" aria-label="Flyer settings" aria-controls="flyerOptions" aria-expanded="false">
+        <button type="button" id="flyerSettingsToggle" aria-label="Design settings" aria-controls="flyerOptions" aria-expanded="false">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 8h9m6 0h3M3 16h3m6 0h9"/><circle cx="15" cy="8" r="3"/><circle cx="9" cy="16" r="3"/></svg>
         </button>
       </div>
       <p class="flyer-upload-status" id="flyerGenerateStatus" role="status"></p>
       <div class="flyer-results" id="flyerResults" aria-label="Generated flyers"></div>
       <section id="flyerOptions" aria-labelledby="flyerOptionsTitle" hidden>
-        <header><h2 id="flyerOptionsTitle">Options</h2><button type="button" id="flyerSettingsClose" aria-label="Close flyer settings">×</button></header>
+        <header><h2 id="flyerOptionsTitle">Options</h2><button type="button" id="flyerSettingsClose" aria-label="Close design settings">×</button></header>
         <label class="remix-option"><span>Aspect Ratio</span><select id="flyerAspect"><option value="auto">Auto</option><option>1:1</option><option>1:2</option><option>2:1</option><option>1:3</option><option>3:1</option><option>2:3</option><option>3:2</option><option>3:4</option><option>4:3</option><option>4:5</option><option>5:4</option><option>9:16</option><option>16:9</option><option>9:21</option><option>21:9</option></select></label>
         <label class="remix-option"><span>Batch Size</span><select id="flyerBatch"><option value="1">1 image</option><option value="2">2 images</option><option value="3">3 images</option><option value="4">4 images</option></select></label>
-        <label class="remix-option"><span>Mode</span><select id="flyerMode"><option value="low">Flyer Pro</option><option value="high">Flyer Max</option><option value="max">Flyer Ultra</option></select></label>
-        <label class="remix-option"><span>Format</span><select id="flyerFormat"><option value="png">PNG</option><option value="svg">SVG</option></select></label>
+        <label class="remix-option"><span>Mode</span><select id="flyerMode"><option value="low">Pro</option><option value="high">Max</option><option value="max">Ultra</option></select></label>
+        <label class="remix-option"><span>Format</span><select id="flyerFormat"><option value="png">PNG</option><option value="svg">SVG</option><option value="gif" hidden>GIF</option></select></label>
+        <div id="designAnimationSettings" class="design-animation-settings" hidden>
+          <label class="remix-option"><span>Frames</span><span><input id="designFrameCount" type="range" min="2" max="16" value="9" aria-label="Frames"><output id="designFrameCountValue">9</output></span></label>
+          <label class="remix-option"><span>Frame duration</span><span><input id="designFrameDuration" type="range" min="20" max="2000" step="10" value="200" aria-label="Frame duration in milliseconds"><output id="designFrameDurationValue">200 ms</output></span></label>
+          <div class="remix-option"><span>Loop length</span><output id="designLoopLength">1.8 s</output></div>
+        </div>
       </section>
     </section>
     <section class="create-agent" aria-label="Start creating">
@@ -419,7 +443,7 @@
       {cat:'Image',title:'Create Image',img:'/atelier-v2/create-media/create-image.webp',href:'image-create.html'},
       {cat:'Video',title:'Create Video',video:'/atelier-site/assets/course-ai-ugc.mp4',href:'video-create.html'},
       {cat:'Influencer',title:'Create Influencer',img:'/atelier-v2/create-media/create-influencer-ria-sheet.webp'},
-      {cat:'Flyer',title:'Design Flyers'},
+      {cat:'Flyer',title:'Design Studio'},
       {cat:'Page',locked:true,title:'Build Website With AI',img:'/atelier-v2/create-media/create-website.webp',href:'page-create.html'},
       {cat:'Movies',title:'Create Movies',placeholder:true},
       {cat:'Voice',locked:true,title:'Clone Your Voice',voice:true,route:'audio'},
@@ -503,7 +527,7 @@
     const descriptions={
       All:['Create with Fuse','Choose what you want to make, then open the exact workspace.'],
       Page:['Build landing pages','Turn an offer into a polished, conversion-focused page.'],
-      Flyer:['AI flyer studio','Build polished campaign flyers, posters and social ads.'],
+      Flyer:['Design Studio','Build polished campaign flyers, posters and social ads.'],
       Lipsync:['Lipsync video','Sync dialogue or voice to a face and keep it natural.'],
       UGC:['UGC video','Create creator-style ads and product videos for brands.']
     };
@@ -637,6 +661,59 @@
     const flyerGenerateStatus=document.getElementById('flyerGenerateStatus');
     const flyerResults=document.getElementById('flyerResults');
     const flyerFormat=document.getElementById('flyerFormat');
+    const designWorkflows={
+      still:{placeholder:'Describe the flyer you want to create'},
+      loop:{
+        placeholder:'Describe a motion that can repeat seamlessly',
+        direction:'Create a seamless cyclic animation. Close the movement at the starting pose and match composition, lighting, and scale across the loop boundary.',
+        frames:12,delay:120
+      },
+      gif:{
+        placeholder:'Describe the motion or reaction you want to animate',
+        direction:'Create an animated GIF with clear, readable frame-to-frame movement. Keep the subject and style consistent.',
+        frames:9,delay:200
+      },
+      cinemagraph:{
+        placeholder:'Describe the still scene and exactly which element should move',
+        direction:'Create a cinemagraph with a locked camera. Animate only the named element in a seamless loop. Keep all other subjects, text, lighting, and background completely still.',
+        frames:12,delay:130
+      },
+      storyboard:{
+        placeholder:'List your story beats in order, one per line',
+        direction:'Create a sequential animated storyboard. Present the story beats in order, one visible shot at a time, with clear transitions and consistent characters and art direction. Fill the canvas with each shot.',
+        frames:8,delay:700
+      }
+    };
+    const workflowButtons=[...flyerStudio.querySelectorAll('[data-design-workflow]')];
+    const frameCount=document.getElementById('designFrameCount');
+    const frameDuration=document.getElementById('designFrameDuration');
+    let designWorkflow='still',stillFormat='png';
+    function updateAnimationTiming(){
+      document.getElementById('designFrameCountValue').textContent=frameCount.value;
+      document.getElementById('designFrameDurationValue').textContent=frameDuration.value+' ms';
+      document.getElementById('designLoopLength').textContent=(Number(frameCount.value)*Number(frameDuration.value)/1000)+' s';
+      refreshFlyerGenerate();
+    }
+    for(const button of workflowButtons)button.onclick=()=>{
+      const next=button.dataset.designWorkflow;
+      if(next===designWorkflow)return;
+      if(designWorkflow==='still')stillFormat=flyerFormat.value;
+      designWorkflow=next;
+      const workflow=designWorkflows[next],animated=next!=='still';
+      for(const item of workflowButtons)item.setAttribute('aria-pressed',String(item===button));
+      flyerPrompt.placeholder=workflow.placeholder;
+      document.getElementById('designAnimationSettings').hidden=!animated;
+      for(const option of flyerFormat.options){
+        option.hidden=animated?option.value!=='gif':option.value==='gif';
+        option.disabled=option.hidden;
+      }
+      flyerFormat.value=animated?'gif':stillFormat;
+      if(animated){frameCount.value=workflow.frames;frameDuration.value=workflow.delay;}
+      updateAnimationTiming();
+    };
+    for(const timing of [frameCount,frameDuration])timing.addEventListener('input',updateAnimationTiming);
+    flyerFormat.querySelector('[value="gif"]').disabled=true;
+
     const flyerAssets=new Map();
     let flyerBusy=false,flyerQuote=null;
 
@@ -662,10 +739,13 @@
         const roles=assets.map(({tag},index)=>'Image '+(index+1)+' is '+(tag.startsWith('@reference')?'flyer style inspiration.':'a visual resource for the flyer.'));
         prompt=roles.join(' ')+'\n\n'+prompt;
       }
+      const workflow=designWorkflows[designWorkflow];
+      if(workflow.direction)prompt=workflow.direction+'\n\n'+prompt;
       const model='openai/gpt-image-2.6-sunburst/'+(assets.length?'edit':'text-to-image');
       const aspect=document.getElementById('flyerAspect').value;
       const inputs={
-        prompt,quality:document.getElementById('flyerMode').value,output_format:'png',
+        prompt,quality:document.getElementById('flyerMode').value,output_format:workflow.direction?'gif':'png',
+        ...(workflow.direction?{frame_count:Number(frameCount.value),frame_duration_ms:Number(frameDuration.value)}:{}),
         ...(aspect==='auto'?{}:{aspect_ratio:aspect}),
         ...(assets.length?{images:assets.map(({image},index)=>uploaded?image.uploadUrl:'https://example.com/reference-'+index+'.png')}:{}),
       };
@@ -675,7 +755,7 @@
     function saveFlyerJob(id,request){
       try{
         const key='fuse_pending_jobs',jobs=JSON.parse(localStorage.getItem(key)||'[]');
-        jobs.push({request_id:id,endpoint:'job-status',mediaType:'image',label:'Flyer Studio',model:request.model,started_at:Date.now()});
+        jobs.push({request_id:id,endpoint:'job-status',mediaType:'image',label:'Design Studio',model:request.model,started_at:Date.now()});
         localStorage.setItem(key,JSON.stringify(jobs));
       }catch{}
     }
@@ -756,7 +836,7 @@
           image.src=result.url;
           const download=document.createElement('button');
           download.type='button';
-          download.textContent='Download PNG';
+          download.textContent=format==='gif'?'Download GIF':'Download PNG';
           const recover=async()=>(await Fuse.api('creation-download',{id,output_index:0})).url;
           download.onclick=()=>FuseDownload.download({
             url:result.url,title:'flyer-'+number,kind:'image',button:download,recover,
@@ -781,7 +861,7 @@
       const accepted=flyerQuote;
       flyerBusy=true;
       flyerGenerate.disabled=true;
-      const controls=[flyerPrompt,...flyerOptions.querySelectorAll('select'),...flyerStudio.querySelectorAll('.flyer-attachments button,.flyer-attachments input')];
+      const controls=[flyerPrompt,frameCount,frameDuration,...workflowButtons,...flyerOptions.querySelectorAll('select'),...flyerStudio.querySelectorAll('.flyer-attachments button,.flyer-attachments input')];
       controls.forEach(control=>control.disabled=true);
       let message='',started=0;
       try{

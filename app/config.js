@@ -95,7 +95,7 @@ window.FUSE = {
     { badge: '🎨 NEW', badgeColor: 'var(--coral)',
       wave: 'radial-gradient(60% 60% at 15% 80%, rgba(255,92,138,.45), transparent 70%), radial-gradient(70% 70% at 90% 10%, rgba(245,197,24,.35), transparent 70%), var(--panel-2)',
       h: "FLYERS THAT DON'T LOOK AI", p: 'Describe it — we design it, start to finish.',
-      cta: 'Open Flyer Studio →', go: 'flyer' },
+      cta: 'Open Design Studio →', go: 'flyer' },
   ],
 
   // Creative Studios — each is a guided generator using the live engine.
@@ -164,7 +164,7 @@ window.FUSE = {
     { slug: 'studio-omni',   name: 'Omni Studio',   badge: 'Edit · Avatar · Lip-Sync', route: 'omni',       sample: '/app/media/samples/vid3.mp4', tabs: ['all', 'video'] },
     { slug: 'studio-edit',   name: 'Editing Studio', badge: 'Captions · CTA · Cuts',    route: 'editstudio', sample: '/app/media/samples/vid1.mp4', tabs: ['all', 'video'] },
     { slug: 'studio-avatar', name: 'Avatar Studio',  badge: 'Consistent character',     route: 'avatar',     sample: '/app/media/samples/s3.jpg',   tabs: ['all', 'video', 'image'] },
-    { slug: 'studio-flyer',  name: 'Flyer Studio',   badge: 'Design & Flyers',          route: 'flyer',      sample: '/app/media/samples/s6.jpg',   tabs: ['all', 'image'] },
+    { slug: 'studio-flyer',  name: 'Design Studio',   badge: 'Design & Flyers',          route: 'flyer',      sample: '/app/media/samples/s6.jpg',   tabs: ['all', 'image'] },
   ],
 
   // Quick idea chips on Home — tapping fills the FULL prompt (not just the title).

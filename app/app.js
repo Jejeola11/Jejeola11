@@ -896,7 +896,7 @@ const HG_TREE = {
  opts: [
  { i: 'avatar', t: 'A consistent avatar of me', next: { result: true, icon: 'avatar', name: 'Avatar Studio', desc: 'Train your face once — generate yourself in any scene, consistently.', go: 'avatar' } },
  { i: 'play', t: 'A viral video', next: { result: true, icon: 'play', name: 'Video Studio', desc: 'Seedance, Kling, Veo — cinematic video in seconds.', go: 'video-seedance' } },
- { i: 'flyer', t: 'A flyer / design', next: { result: true, icon: 'flyer', name: 'Flyer Studio', desc: 'Describe it — a real design process, start to finish.', go: 'flyer' } },
+ { i: 'flyer', t: 'A flyer / design', next: { result: true, icon: 'flyer', name: 'Design Studio', desc: 'Describe it — a real design process, start to finish.', go: 'flyer' } },
  { i: 'audio', t: 'A voiceover', next: { result: true, icon: 'audio', name: 'Audio Studio', desc: 'Any script, your voice — instant voiceover.', go: 'audio' } },
  { i: 'scissors', t: 'Edit a video I have', next: { result: true, icon: 'scissors', name: 'Editing Studio', desc: 'Captions, elements, CTA — post-ready in one flow.', go: 'editstudio' } },
  { i: 'wand', t: 'Just a prompt', next: { result: true, icon: 'wand', name: 'Prompt Generator', desc: 'Instant, free, tuned prompts for a character or anything else.', go: 'promptgen' } },
