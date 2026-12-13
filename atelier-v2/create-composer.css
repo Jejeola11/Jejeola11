@@ -118,3 +118,5 @@ body[data-page=create] .fuse-credit-notice{display:none!important}
 .featured-setting-range{max-width:40%;accent-color:#dfff92}
 .generation-file+.generation-file{margin-top:16px}
 #createPrompt[hidden]{display:none}
+
+#settingsSheet .gif-setting-range output{min-width:min(100%,98px);white-space:nowrap}

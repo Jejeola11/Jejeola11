@@ -93,7 +93,7 @@ function imageSettingValue(key){
  if(key==='aspect_ratio'&&state.imageAutoAspect!==false)return 'auto';
  if(key==='output_format'&&gpt26()){
   const format=state.settings.output_format??props().output_format?.default??'png';
-  if(state.settings.background==='transparent'||!props().output_format?.enum?.includes(format))return 'png';
+  if(state.settings.background==='transparent'||!['png','gif','svg'].includes(format)||!props().output_format?.enum?.includes(format))return 'png';
   return format;
  }
  return state.settings[key]??(key==='quality'&&gpt26()?'auto':props()[key]?.default??'auto');
@@ -138,17 +138,24 @@ function appendGifSettings(root,spec){
   row.className='setting-row image-setting-row';
   const title=document.createElement('span');
   title.textContent=index===0?'Frames':'Frame duration (ms)';
-  input.type='number';input.className='setting-text';input.dataset.setting=key;
+  const slider=document.createElement('span'),value=document.createElement('output');
+  slider.className='setting-range gif-setting-range';
+  input.type='range';input.dataset.setting=key;
+  input.setAttribute('aria-label',title.textContent);
   input.min=p.minimum;input.max=p.maximum;input.step=index===0?'1':'10';
   input.value=state.settings[key]??p.default;
-  input.oninput=()=>{
-   if(!Number.isFinite(input.valueAsNumber))return;
-   const step=Number(input.step);
-   state.settings[key]=Math.max(p.minimum,Math.min(p.maximum,Math.round(input.valueAsNumber/step)*step));
-   update();
+  const updateSlider=()=>{
+   value.textContent=input.value+(index===0?'':' ms');
+   input.setAttribute('aria-valuetext',value.textContent);
+   slider.style.setProperty('--position',((Number(input.value)-p.minimum)/(p.maximum-p.minimum))*100+'%');
   };
-  input.onchange=()=>{input.value=state.settings[key]??p.default;};
-  row.append(title,input);root.append(row);
+  updateSlider();
+  input.oninput=()=>{
+   state.settings[key]=Number(input.value);
+   updateSlider();update();
+  };
+  slider.append(value,input);
+  row.append(title,slider);root.append(row);
  }
  const row=document.createElement('div');row.className='setting-row image-setting-row';
  const title=document.createElement('span');title.textContent='Loop length';
@@ -156,14 +163,15 @@ function appendGifSettings(root,spec){
 }
 function renderImageSettings(root){
  $('settingsSheet').classList.add('image-settings-sheet');const spec=props(),gpt=state.model.id.startsWith('openai/gpt-image-')&&!state.model.featured;
- if(state.model.featured)appendMode(root);
+ const compact=gpt26(),gif=compact&&imageSettingValue('output_format')==='gif';
+ if(state.model.featured&&!compact)appendMode(root);
  const fields=[['aspect_ratio',spec.aspect_ratio],['__batch',{enum:[1,2,3,4]}],['quality',spec.quality],['resolution',spec.resolution],['background',spec.background||(gpt?{enum:state.model.id.split('/')[1]==='gpt-image-2'?['auto','opaque']:['auto','opaque','transparent']}:null)]];
- if(gpt26()&&spec.output_format){
-  const formats=state.settings.background==='transparent'?['png']:spec.output_format.enum;
+ if(compact&&spec.output_format){
+  const formats=state.settings.background==='transparent'?['png']:spec.output_format.enum.filter(value=>['png','gif','svg'].includes(value));
   fields.push(['output_format',{...spec.output_format,enum:formats}]);
  }
  for(const [key,p]of fields){
-  if(state.model.featured&&!p)continue;
+  if(state.model.featured&&!p||compact&&(key==='resolution'||gif&&key==='aspect_ratio'))continue;
   const row=document.createElement('div');row.className='setting-row image-setting-row';
   row.innerHTML='<span class="setting-title"><i aria-hidden="true">'+imageSettingIcons[key]+'</i><strong>'+imageSettingLabels[key]+'</strong></span>';
   const b=document.createElement('button');b.type='button';b.className='setting-choice';
@@ -172,10 +180,11 @@ function renderImageSettings(root){
   b.title=b.disabled?'Managed automatically by this model':imageSettingLabels[key];
   b.onclick=()=>imageChoices(key,p);row.append(b);root.append(row);
  }
- if(gpt26()&&imageSettingValue('output_format')==='gif')appendGifSettings(root,spec);
+ if(gif)appendGifSettings(root,spec);
+ if(compact)return;
  if(state.model.featured&&spec.num_layers)appendImageSetting(root,'num_layers',spec.num_layers);
  // Keep mode and provider-specific options available without crowding the core five rows.
- const extra=Object.entries(spec).filter(([k,p])=>!['prompt','aspect_ratio','quality','resolution','background','enable_sync_mode','enable_base64_output','enable_web_search','num_images','num_outputs','batch_size','num_layers'].includes(k)&&!(gpt26()&&['output_format','frame_count','frame_duration_ms'].includes(k))&&!isMedia(k,p));
+ const extra=Object.entries(spec).filter(([k,p])=>!['prompt','aspect_ratio','quality','resolution','background','enable_sync_mode','enable_base64_output','enable_web_search','num_images','num_outputs','batch_size','num_layers'].includes(k)&&!isMedia(k,p));
  const overlays=usesWaveSlots()?mediaFields().filter(advancedImageAsset):[];
  if((!state.model.featured&&familyModes().length>1)||extra.length||overlays.length){const details=document.createElement('details');details.className='image-settings-more';const summary=document.createElement('summary');summary.textContent='More settings';details.append(summary);if(!state.model.featured&&familyModes().length>1){const mode=document.createElement('button');mode.type='button';mode.className='setting-choice';mode.textContent='Mode: '+modeName(state.model)+' ⌄';mode.onclick=pickMode;details.append(mode);}for(const [key,p]of extra){if(!p.enum){if(state.model.featured&&(p.type==='boolean'||Number.isFinite(p.minimum)&&Number.isFinite(p.maximum)))appendImageSetting(details,key,p);continue;}const b=document.createElement('button');b.type='button';b.className='setting-choice';b.textContent=key.replaceAll('_',' ')+': '+String(state.settings[key]??'Auto')+' ⌄';b.onclick=()=>pickSetting(key,p);details.append(b);}
   for(const key of overlays){
@@ -387,7 +396,7 @@ function renderChips(){showReferenceStatus();const root=$('composerFiles');root.
  for(const a of chosen()){const el=document.createElement('div');el.className='composer-file';el.title=a.name;const b=document.createElement('button');b.type='button';b.textContent='×';b.setAttribute('aria-label','Remove '+a.name);b.onclick=()=>{removeAsset(a.id);renderAssets();renderChips();renderMediaPanel();refreshQuote()};const label=document.createElement('small');label.className='reference-order';label.textContent=overlays.get(a.id)||referenceLabel(a);el.append(thumbnail(a),label,b);root.append(el);}}
 function renderMediaPanel(){let root=$('composerMedia');if(!root){root=document.createElement('section');root.id='composerMedia';root.setAttribute('aria-label','Model reference assets');$('createPromptSlot').after(root);}root.replaceChildren();root.hidden=!usesBindings()||compactReferences();root.classList.toggle('featured-media',usesWaveSlots());
  if(usesWaveSlots()){
-  const fields=mediaFields().filter(key=>isVideo(state.model)||!advancedImageAsset(key));
+  const fields=mediaFields().filter(key=>isVideo(state.model)||gpt26()||!advancedImageAsset(key));
   if(!isVideo(state.model)&&fields.length===1&&fields[0]==='images')fields.length=0;
   for(const button of $('modelSettings').querySelectorAll('[data-image-overlay]')){
    button.textContent=overlayLabel(button.dataset.imageOverlay);
@@ -412,7 +421,8 @@ function renderMediaPanel(){let root=$('composerMedia');if(!root){root=document.
 function boundInputs(urls,validate){const out={...state.settings};const text=moviePrompt($('createPrompt').value.trim());if(props().enable_web_search)out.enable_web_search=false;if(props().prompt&&(text||(schema().required||[]).includes('prompt')))out.prompt=referencePrompt(text,validate);for(const [key,p] of Object.entries(props())){if(!isMedia(key,p))continue;const selected=boundAssets(key),value=a=>urls.find(u=>u.id===a.id)?.url||a.url||'https://example.com/reference';if(selected.length)out[key]=p.type==='array'?selected.map(value):value(selected[0]);if(validate&&(schema().required||[]).includes(key)&&!selected.length)throw Error('Add '+(usesWaveSlots()?mediaTitle(key).toLowerCase():key==='image_url'?'a start frame':'the source video')+' first.');}
  if(gpt26()){
   if(props().output_format)out.output_format=imageSettingValue('output_format');
-  if(state.imageAutoAspect!==false)delete out.aspect_ratio;
+  delete out.resolution;
+  if(state.imageAutoAspect!==false||out.output_format==='gif')delete out.aspect_ratio;
   if(out.output_format!=='gif'){
    delete out.frame_count;
    delete out.frame_duration_ms;
