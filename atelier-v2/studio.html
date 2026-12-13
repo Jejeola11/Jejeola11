@@ -225,20 +225,8 @@
       font:800 clamp(11px,3.2vw,31px)/1.04 "Arial Narrow",Arial,sans-serif;
       letter-spacing:-.045em;
     }
-    .flyer-card-art {
-      display:grid;
-      place-items:center;
-      height:100%;
-      background:radial-gradient(ellipse at 50% 35%,#20535b,#081a25 68%);
-    }
-    .flyer-card-art span {
-      width:42%;
-      aspect-ratio:3/4;
-      border:1px solid #a7dccb;
-      border-radius:6px;
-      background:linear-gradient(145deg,#eafea1 5%,#8fcabe 47%,#28777e 48%,#0e343e 100%);
-      box-shadow:7px 9px 0 #b5e1d845;
-      transform:rotate(-9deg);
+    #createGrid [data-create-tool="Flyer"] .create-media img {
+      object-fit:contain;background:#fff;
     }
     @media(max-width:560px){
       .influencer-modes.design-workflows {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-radius:24px}
@@ -446,7 +434,7 @@
     const tools=[
       {cat:'Remix',title:'Scene Remix',label:'tap to remix',video:'https://pub-f4b13b406b604465ab1a6cbf282141ad.r2.dev/directorria/reels/1000263708-92819f77cdf3.mp4',poster:'/atelier-v2/create-media/scene-remix.webp'},
       {cat:'Influencer',title:'Create Influencer',img:'/atelier-v2/create-media/create-influencer-ria-sheet.webp'},
-      {cat:'Flyer',title:'Design Studio'},
+      {cat:'Flyer',title:'Design Studio',img:'/atelier-v2/media/december-studio-live.webp'},
       {cat:'Image',title:'Create Image',img:'/atelier-v2/create-media/create-image.webp',href:'image-create.html'},
       {cat:'Video',title:'Create Video',video:'/atelier-site/assets/course-ai-ugc.mp4',href:'video-create.html'},
       {cat:'Page',locked:true,title:'Build Website With AI',img:'/atelier-v2/create-media/create-website.webp',href:'page-create.html'},
@@ -567,7 +555,6 @@
     }
 
     function mediaMarkup(tool){
-      if(tool.cat==='Flyer')return '<div class="flyer-card-art" aria-hidden="true"><span></span></div>';
       if(tool.placeholder)return '<div class="movie-placeholder" aria-hidden="true">🎬</div>';
       if(tool.voice)return '<div class="voice-card" aria-hidden="true"><div class="voice-bars"><i></i><i></i><i></i><i></i><i></i></div></div>';
       if(tool.video)return `<video src="${tool.video}"${tool.poster ? ` poster="${tool.poster}"` : ""} aria-label="${tool.title}" muted loop playsinline preload="none"></video>`;
