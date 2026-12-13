@@ -283,6 +283,11 @@
     #flyerOptions h2 {margin:0;font-size:18px}
     #flyerOptions .remix-option {grid-template-columns:minmax(0,1fr) auto}
     #flyerOptions select {max-width:100%;font:inherit}
+    .flyer-results:not(:empty) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px;margin-top:12px}
+    .flyer-results article {min-width:0;display:grid;gap:8px;align-content:start}
+    .flyer-results img {width:100%;border-radius:12px}
+    .flyer-results button {background:#143638;color:#fff;border:1px solid #517877;border-radius:12px;padding:8px}
+
     @media(max-width:480px){.flyer-banner{border-radius:14px}}
   </style>
   <link rel="stylesheet" href="influencer-create.css?v=11">
@@ -377,18 +382,19 @@
         <textarea id="flyerPrompt" aria-describedby="flyerPromptHelp" placeholder="Describe the flyer you want to create"></textarea>
       </section>
       <div class="remix-actions">
-        <button type="button" class="influencer-generate" aria-describedby="flyerGenerateStatus" disabled>Generate</button>
+        <button type="button" class="influencer-generate" id="flyerGenerate" aria-describedby="flyerGenerateStatus" disabled>Generate</button>
         <button type="button" id="flyerSettingsToggle" aria-label="Flyer settings" aria-controls="flyerOptions" aria-expanded="false">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 8h9m6 0h3M3 16h3m6 0h9"/><circle cx="15" cy="8" r="3"/><circle cx="9" cy="16" r="3"/></svg>
         </button>
       </div>
-      <p class="flyer-upload-status" id="flyerGenerateStatus">Flyer generation is currently unavailable.</p>
+      <p class="flyer-upload-status" id="flyerGenerateStatus" role="status"></p>
+      <div class="flyer-results" id="flyerResults" aria-label="Generated flyers"></div>
       <section id="flyerOptions" aria-labelledby="flyerOptionsTitle" hidden>
         <header><h2 id="flyerOptionsTitle">Options</h2><button type="button" id="flyerSettingsClose" aria-label="Close flyer settings">×</button></header>
         <label class="remix-option"><span>Aspect Ratio</span><select id="flyerAspect"><option value="auto">Auto</option><option>1:1</option><option>1:2</option><option>2:1</option><option>1:3</option><option>3:1</option><option>2:3</option><option>3:2</option><option>3:4</option><option>4:3</option><option>4:5</option><option>5:4</option><option>9:16</option><option>16:9</option><option>9:21</option><option>21:9</option></select></label>
-        <label class="remix-option"><span>Batch Size</span><select><option value="1">1 image</option><option value="2">2 images</option><option value="3">3 images</option><option value="4">4 images</option></select></label>
-        <label class="remix-option"><span>Mode</span><select><option>Flyer Pro</option><option>Flyer Max</option><option>Flyer Ultra</option></select></label>
-        <label class="remix-option"><span>Format</span><select><option>PNG</option><option>SVG</option></select></label>
+        <label class="remix-option"><span>Batch Size</span><select id="flyerBatch"><option value="1">1 image</option><option value="2">2 images</option><option value="3">3 images</option><option value="4">4 images</option></select></label>
+        <label class="remix-option"><span>Mode</span><select id="flyerMode"><option value="high">Flyer Pro</option><option value="xhigh">Flyer Max</option><option value="max">Flyer Ultra</option></select></label>
+        <label class="remix-option"><span>Format</span><select id="flyerFormat"><option value="png">PNG</option><option value="svg">SVG</option></select></label>
       </section>
     </section>
     <section class="create-agent" aria-label="Start creating">
@@ -624,7 +630,154 @@
       const after=end===value.length||!/\s|[.,!?;:)]/.test(value[end])?' ':'';
       flyerPrompt.setRangeText(before+tag+after,start,end,'end');
       flyerPrompt.focus({preventScroll:true});
+      refreshFlyerGenerate();
     }
+
+    const flyerGenerate=document.getElementById('flyerGenerate');
+    const flyerGenerateStatus=document.getElementById('flyerGenerateStatus');
+    const flyerResults=document.getElementById('flyerResults');
+    const flyerFormat=document.getElementById('flyerFormat');
+    const flyerAssets=new Map();
+    let flyerBusy=false,flyerQuote=null;
+
+    function refreshFlyerGenerate(){
+      const hasImages=[...flyerAssets.values()].some(images=>images.length);
+      const svgConflict=flyerFormat.value==='svg'&&hasImages;
+      flyerQuote=null;
+      flyerGenerate.disabled=flyerBusy||!flyerPrompt.value.trim()||svgConflict;
+      if(!flyerBusy){
+        flyerGenerate.textContent='Generate';
+        flyerGenerateStatus.textContent=svgConflict?'Choose PNG to use uploaded images. SVG uses a text prompt only.':'';
+      }
+    }
+    flyerPrompt.addEventListener('input',refreshFlyerGenerate);
+    flyerOptions.addEventListener('change',refreshFlyerGenerate);
+
+    function flyerRequest(assets,uploaded=false){
+      const output_format=flyerFormat.value;
+      const tags=assets.map(({tag})=>tag);
+      let prompt=flyerPrompt.value.trim().replace(/@(?:reference|resource)_\d+\b/gi,mention=>{
+        const position=tags.indexOf(mention.toLowerCase());
+        if(position<0)throw Error('Upload an image for '+mention+' or remove that tag.');
+        return 'Image '+(position+1);
+      });
+      if(assets.length){
+        const roles=assets.map(({tag},index)=>'Image '+(index+1)+' is '+(tag.startsWith('@reference')?'flyer style inspiration.':'a visual resource for the flyer.'));
+        prompt=roles.join(' ')+'\n\n'+prompt;
+      }
+      const model='openai/gpt-image-2.6-sunburst/'+(assets.length?'edit':'text-to-image');
+      const aspect=document.getElementById('flyerAspect').value;
+      const inputs={
+        prompt,quality:document.getElementById('flyerMode').value,output_format,
+        ...(aspect==='auto'?{}:{aspect_ratio:aspect}),
+        ...(assets.length?{images:assets.map(({image},index)=>uploaded?image.uploadUrl:'https://example.com/reference-'+index+'.png')}:{}),
+      };
+      return {model,inputs};
+    }
+
+    function saveFlyerJob(id,request){
+      try{
+        const key='fuse_pending_jobs',jobs=JSON.parse(localStorage.getItem(key)||'[]');
+        jobs.push({request_id:id,endpoint:'job-status',mediaType:'image',label:'Flyer Studio',model:request.model,started_at:Date.now()});
+        localStorage.setItem(key,JSON.stringify(jobs));
+      }catch{}
+    }
+
+    async function showFlyerResult(id,format,number){
+      const tile=document.createElement('article');
+      const status=document.createElement('p');
+      status.className='flyer-upload-status';
+      status.textContent='Generating flyer '+number+'…';
+      tile.append(status);flyerResults.append(tile);
+      for(let attempt=0;attempt<100;attempt++){
+        let result;
+        try{result=await Fuse.api('job-status?id='+encodeURIComponent(id));}catch{}
+        if(result?.status==='failed'){
+          status.textContent=result.error||'This flyer could not be generated.';
+          return;
+        }
+        if(result?.status==='completed'&&/^https:\/\//.test(result.url||'')){
+          const image=document.createElement('img');
+          image.alt='Generated flyer '+number;
+          image.src=result.url;
+          const download=document.createElement('button');
+          download.type='button';
+          download.textContent='Download '+format.toUpperCase();
+          download.onclick=()=>FuseDownload.download({
+            url:result.url,title:'flyer-'+number,kind:'image',button:download,forceDownload:format==='svg',
+            recover:async()=>(await Fuse.api('creation-download',{id,output_index:0})).url,
+            onStatus:message=>status.textContent=message,
+          });
+          status.textContent='';
+          tile.append(image,download);
+          return;
+        }
+        await new Promise(resolve=>setTimeout(resolve,6000));
+      }
+      status.textContent='Still generating. Check your Library for the result.';
+    }
+
+    flyerGenerate.onclick=async()=>{
+      if(flyerBusy)return;
+      const assets=[...flyerAssets].flatMap(([prefix,images])=>images.map((image,index)=>({image,tag:'@'+prefix+'_'+(index+1)})));
+      if(flyerFormat.value==='svg'&&assets.length)return;
+      const batch=Number(document.getElementById('flyerBatch').value);
+      const accepted=flyerQuote;
+      flyerBusy=true;
+      flyerGenerate.disabled=true;
+      const controls=[flyerPrompt,...flyerOptions.querySelectorAll('select'),...flyerStudio.querySelectorAll('.flyer-attachments button,.flyer-attachments input')];
+      controls.forEach(control=>control.disabled=true);
+      let message='',started=0;
+      try{
+        let request=flyerRequest(assets);
+        if(!accepted){
+          flyerGenerateStatus.textContent='Calculating credits…';
+          const quote=await Fuse.api('wavespeed-run',{...request,quote:true});
+          if(!Number.isSafeInteger(quote.credits)||quote.credits<1)throw Error('Could not calculate credits. Try again.');
+          flyerQuote=quote.credits;
+          message='Tap Generate to use '+(batch*flyerQuote)+' Fuse credits.';
+        }else{
+          if(assets.some(({image})=>!image.uploadUrl)){
+            flyerGenerateStatus.textContent='Uploading flyer images…';
+            const session=await Fuse.session();
+            for(let i=0;i<assets.length;i+=3){
+              const uploads=await Promise.allSettled(assets.slice(i,i+3).map(async({image})=>{
+                image.uploadUrl ||= await window.uploadFuseCreateReference(image.file,session);
+              }));
+              const failed=uploads.find(upload=>upload.status==='rejected');
+              if(failed)throw failed.reason;
+            }
+          }
+          request=flyerRequest(assets,true);
+          const quote=await Fuse.api('wavespeed-run',{...request,quote:true});
+          if(!Number.isSafeInteger(quote.credits)||quote.credits<1)throw Error('Could not calculate credits. Try again.');
+          if(quote.credits!==accepted){
+            flyerQuote=quote.credits;
+            message='Credit price updated. Tap Generate to use '+(batch*flyerQuote)+' Fuse credits.';
+          }else{
+            flyerQuote=null;
+            flyerGenerateStatus.textContent='Submitting your flyers…';
+            for(let index=0;index<batch;index++){
+              const job=await Fuse.api('wavespeed-run',{...request,accepted_credits:accepted,client_request_id:crypto.randomUUID()});
+              if(!job.request_id)throw Error('Submission could not be confirmed. Check your Library before retrying.');
+              started++;
+              saveFlyerJob(job.request_id,request);
+              void showFlyerResult(job.request_id,request.inputs.output_format,started);
+            }
+            message=started===1?'Flyer submitted.':'Submitted '+started+' flyers.';
+          }
+        }
+      }catch(error){
+        flyerQuote=null;
+        message=(started?'Submitted '+started+' of '+batch+' flyers. ':'')+(error.message||'Could not create your flyer.');
+      }finally{
+        controls.forEach(control=>control.disabled=false);
+        flyerBusy=false;
+        flyerGenerate.disabled=!flyerPrompt.value.trim();
+        flyerGenerate.textContent=flyerQuote?'Generate ✦ '+(batch*flyerQuote):'Generate';
+        flyerGenerateStatus.textContent=message;
+      }
+    };
 
     const flyerIcons={
       poster:'M6 3h12v18H6z M9 7h6 M9 11h6 M9 15h4',
@@ -645,6 +798,7 @@
       const tiles=group.querySelector('.flyer-tiles');
       const status=group.querySelector('[role="status"]');
       const images=[];
+      flyerAssets.set(tagPrefix,images);
       empty.onclick=()=>input.click();
 
       function renderTiles(){
@@ -683,6 +837,7 @@
             URL.revokeObjectURL(image.url);
             status.textContent='';
             renderTiles();
+            refreshFlyerGenerate();
             (tiles.querySelectorAll('button')[index]||tiles.querySelector('button:last-of-type')||empty).focus();
           };
           tile.append(tagButton,remove);
@@ -707,6 +862,7 @@
         for(const file of imageFiles.slice(0,available))images.push({file,url:URL.createObjectURL(file)});
         status.textContent=imageFiles.length>available?'This section holds up to '+limit+' images.':imageFiles.length<selected.length?'Choose image files for this section.':'';
         renderTiles();
+        refreshFlyerGenerate();
         tiles.scrollLeft=tiles.scrollWidth;
         (tiles.querySelector('.remix-add')||tiles.lastElementChild?.querySelector('button')||empty).focus({preventScroll:true});
       };
