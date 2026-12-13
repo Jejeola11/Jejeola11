@@ -93,7 +93,7 @@ function imageSettingValue(key){
  if(key==='aspect_ratio'&&state.imageAutoAspect!==false)return 'auto';
  if(key==='output_format'&&gpt26()){
   const format=state.settings.output_format??props().output_format?.default??'png';
-  if(state.settings.background==='transparent'||state.model.type!=='text-to-image'&&['gif','svg'].includes(format))return 'png';
+  if(state.settings.background==='transparent'||!props().output_format?.enum?.includes(format))return 'png';
   return format;
  }
  return state.settings[key]??(key==='quality'&&gpt26()?'auto':props()[key]?.default??'auto');
@@ -159,9 +159,7 @@ function renderImageSettings(root){
  if(state.model.featured)appendMode(root);
  const fields=[['aspect_ratio',spec.aspect_ratio],['__batch',{enum:[1,2,3,4]}],['quality',spec.quality],['resolution',spec.resolution],['background',spec.background||(gpt?{enum:state.model.id.split('/')[1]==='gpt-image-2'?['auto','opaque']:['auto','opaque','transparent']}:null)]];
  if(gpt26()&&spec.output_format){
-  let formats=spec.output_format.enum;
-  if(state.model.type!=='text-to-image')formats=formats.filter(value=>value!=='gif'&&value!=='svg');
-  if(state.settings.background==='transparent')formats=['png'];
+  const formats=state.settings.background==='transparent'?['png']:spec.output_format.enum;
   fields.push(['output_format',{...spec.output_format,enum:formats}]);
  }
  for(const [key,p]of fields){
@@ -174,7 +172,7 @@ function renderImageSettings(root){
   b.title=b.disabled?'Managed automatically by this model':imageSettingLabels[key];
   b.onclick=()=>imageChoices(key,p);row.append(b);root.append(row);
  }
- if(gpt26()&&state.model.type==='text-to-image'&&imageSettingValue('output_format')==='gif')appendGifSettings(root,spec);
+ if(gpt26()&&imageSettingValue('output_format')==='gif')appendGifSettings(root,spec);
  if(state.model.featured&&spec.num_layers)appendImageSetting(root,'num_layers',spec.num_layers);
  // Keep mode and provider-specific options available without crowding the core five rows.
  const extra=Object.entries(spec).filter(([k,p])=>!['prompt','aspect_ratio','quality','resolution','background','enable_sync_mode','enable_base64_output','enable_web_search','num_images','num_outputs','batch_size','num_layers'].includes(k)&&!(gpt26()&&['output_format','frame_count','frame_duration_ms'].includes(k))&&!isMedia(k,p));
@@ -415,7 +413,7 @@ function boundInputs(urls,validate){const out={...state.settings};const text=mov
  if(gpt26()){
   if(props().output_format)out.output_format=imageSettingValue('output_format');
   if(state.imageAutoAspect!==false)delete out.aspect_ratio;
-  if(out.output_format!=='gif'||state.model.type!=='text-to-image'){
+  if(out.output_format!=='gif'){
    delete out.frame_count;
    delete out.frame_duration_ms;
   }
