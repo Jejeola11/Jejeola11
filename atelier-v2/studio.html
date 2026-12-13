@@ -641,20 +641,17 @@
     let flyerBusy=false,flyerQuote=null;
 
     function refreshFlyerGenerate(){
-      const hasImages=[...flyerAssets.values()].some(images=>images.length);
-      const svgConflict=flyerFormat.value==='svg'&&hasImages;
       flyerQuote=null;
-      flyerGenerate.disabled=flyerBusy||!flyerPrompt.value.trim()||svgConflict;
+      flyerGenerate.disabled=flyerBusy||!flyerPrompt.value.trim();
       if(!flyerBusy){
         flyerGenerate.textContent='Generate';
-        flyerGenerateStatus.textContent=svgConflict?'Choose PNG to use uploaded images. SVG uses a text prompt only.':'';
+        flyerGenerateStatus.textContent='';
       }
     }
     flyerPrompt.addEventListener('input',refreshFlyerGenerate);
     flyerOptions.addEventListener('change',refreshFlyerGenerate);
 
     function flyerRequest(assets,uploaded=false){
-      const output_format=flyerFormat.value;
       const tags=assets.map(({tag})=>tag);
       let prompt=flyerPrompt.value.trim().replace(/@(?:reference|resource)_\d+\b/gi,mention=>{
         const position=tags.indexOf(mention.toLowerCase());
@@ -668,7 +665,7 @@
       const model='openai/gpt-image-2.6-sunburst/'+(assets.length?'edit':'text-to-image');
       const aspect=document.getElementById('flyerAspect').value;
       const inputs={
-        prompt,quality:document.getElementById('flyerMode').value,output_format,
+        prompt,quality:document.getElementById('flyerMode').value,output_format:'png',
         ...(aspect==='auto'?{}:{aspect_ratio:aspect}),
         ...(assets.length?{images:assets.map(({image},index)=>uploaded?image.uploadUrl:'https://example.com/reference-'+index+'.png')}:{}),
       };
@@ -681,6 +678,63 @@
         jobs.push({request_id:id,endpoint:'job-status',mediaType:'image',label:'Flyer Studio',model:request.model,started_at:Date.now()});
         localStorage.setItem(key,JSON.stringify(jobs));
       }catch{}
+    }
+
+    let flyerVectorQueue=Promise.resolve();
+    function traceFlyer(png){
+      const convert=()=>new Promise((resolve,reject)=>{
+        const worker=new Worker('/atelier-v2/flyer-svg-worker.js?v=1');
+        const timer=setTimeout(()=>finish(null,'SVG conversion timed out.'),45000);
+        function finish(svg,error){
+          clearTimeout(timer);
+          worker.terminate();
+          if(svg)resolve(svg);
+          else reject(Error(error));
+        }
+        worker.onmessage=({data})=>finish(data.svg,data.error);
+        worker.onerror=()=>finish(null,'SVG conversion is unavailable in this browser.');
+        worker.postMessage(png);
+      });
+      const traced=flyerVectorQueue.then(convert);
+      flyerVectorQueue=traced.catch(()=>{});
+      return traced;
+    }
+
+    async function flyerPng(url){
+      const response=await fetch(url,{credentials:'omit',signal:AbortSignal.timeout(15000)});
+      if(!response.ok)throw Error('Could not load the flyer image.');
+      return response.blob();
+    }
+
+    function addFlyerSvgDownload(tile,preview,status,result,number,recover){
+      const button=document.createElement('button');
+      button.type='button';
+      tile.append(button);
+      let svgUrl;
+      async function convert(){
+        button.disabled=true;
+        button.textContent='Converting to SVG…';
+        status.textContent='Tracing the generated PNG into vector paths.';
+        try{
+          const png=await flyerPng(result.url).catch(async()=>flyerPng(await recover()));
+          const svg=await traceFlyer(png);
+          svgUrl=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+          preview.src=svgUrl;
+          button.textContent='Download SVG';
+          status.textContent='';
+        }catch(error){
+          button.textContent='Retry SVG conversion';
+          status.textContent=error.message||'Could not convert this flyer.';
+        }finally{button.disabled=false;}
+      }
+      button.onclick=()=>{
+        if(!svgUrl){void convert();return;}
+        const link=document.createElement('a');
+        link.href=svgUrl;
+        link.download='fuseatelier-flyer-'+number+'.svg';
+        link.click();
+      };
+      void convert();
     }
 
     async function showFlyerResult(id,format,number){
@@ -702,14 +756,16 @@
           image.src=result.url;
           const download=document.createElement('button');
           download.type='button';
-          download.textContent='Download '+format.toUpperCase();
+          download.textContent='Download PNG';
+          const recover=async()=>(await Fuse.api('creation-download',{id,output_index:0})).url;
           download.onclick=()=>FuseDownload.download({
-            url:result.url,title:'flyer-'+number,kind:'image',button:download,forceDownload:format==='svg',
-            recover:async()=>(await Fuse.api('creation-download',{id,output_index:0})).url,
+            url:result.url,title:'flyer-'+number,kind:'image',button:download,recover,
             onStatus:message=>status.textContent=message,
           });
           status.textContent='';
-          tile.append(image,download);
+          tile.append(image);
+          if(format==='svg')addFlyerSvgDownload(tile,image,status,result,number,recover);
+          tile.append(download);
           return;
         }
         await new Promise(resolve=>setTimeout(resolve,6000));
@@ -720,7 +776,7 @@
     flyerGenerate.onclick=async()=>{
       if(flyerBusy)return;
       const assets=[...flyerAssets].flatMap(([prefix,images])=>images.map((image,index)=>({image,tag:'@'+prefix+'_'+(index+1)})));
-      if(flyerFormat.value==='svg'&&assets.length)return;
+      const format=flyerFormat.value;
       const batch=Number(document.getElementById('flyerBatch').value);
       const accepted=flyerQuote;
       flyerBusy=true;
@@ -762,7 +818,7 @@
               if(!job.request_id)throw Error('Submission could not be confirmed. Check your Library before retrying.');
               started++;
               saveFlyerJob(job.request_id,request);
-              void showFlyerResult(job.request_id,request.inputs.output_format,started);
+              void showFlyerResult(job.request_id,format,started);
             }
             message=started===1?'Flyer submitted.':'Submitted '+started+' flyers.';
           }
