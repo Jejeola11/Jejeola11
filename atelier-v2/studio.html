@@ -245,8 +245,18 @@
       .design-workflows button {grid-column:span 2;min-width:0}
       .design-workflows button:nth-child(n+4) {grid-column:span 3}
     }
-    .design-animation-settings input {width:min(37vw,150px);accent-color:#dfff4e}
-    .design-animation-settings output {font-size:13px;display:inline-block;min-width:3.5em;text-align:right}
+    .design-animation-settings .setting-range {
+      width:clamp(112px,43vw,188px);height:40px;border-radius:13px;
+    }
+    .design-animation-settings .setting-range output {
+      min-width:min(100%,94px);box-sizing:border-box;padding:0 10px;gap:7px;
+      justify-content:space-between;white-space:nowrap;
+    }
+    .design-animation-settings .setting-range output::after {
+      content:"";flex:0 0 2px;height:13px;border-radius:2px;background:#eeffe0;
+    }
+    .design-animation-settings .setting-range input {touch-action:pan-y}
+    .design-animation-settings > p {margin:8px 0 0;color:#b8cecc;font-size:12px}
     .flyer-attachments {margin-top:20px;min-width:0}
     .flyer-attachments h2 {margin:0 0 12px;font-size:clamp(16px,3vw,20px)}
     .flyer-upload {width:100%;margin:0;min-height:152px;padding:20px 12px;color:inherit}
@@ -405,14 +415,15 @@
       <div class="flyer-results" id="flyerResults" aria-label="Generated flyers"></div>
       <section id="flyerOptions" aria-labelledby="flyerOptionsTitle" hidden>
         <header><h2 id="flyerOptionsTitle">Options</h2><button type="button" id="flyerSettingsClose" aria-label="Close design settings">×</button></header>
-        <label class="remix-option"><span>Aspect Ratio</span><select id="flyerAspect"><option value="auto">Auto</option><option>1:1</option><option>1:2</option><option>2:1</option><option>1:3</option><option>3:1</option><option>2:3</option><option>3:2</option><option>3:4</option><option>4:3</option><option>4:5</option><option>5:4</option><option>9:16</option><option>16:9</option><option>9:21</option><option>21:9</option></select></label>
+        <label class="remix-option"><span id="designAspectLabel">Aspect Ratio</span><select id="flyerAspect"><option value="auto">Auto</option><option>1:1</option><option>1:2</option><option>2:1</option><option>1:3</option><option>3:1</option><option>2:3</option><option>3:2</option><option>3:4</option><option>4:3</option><option>4:5</option><option>5:4</option><option>9:16</option><option>16:9</option><option>9:21</option><option>21:9</option></select></label>
         <label class="remix-option"><span>Batch Size</span><select id="flyerBatch"><option value="1">1 image</option><option value="2">2 images</option><option value="3">3 images</option><option value="4">4 images</option></select></label>
         <label class="remix-option"><span>Mode</span><select id="flyerMode"><option value="low">Pro</option><option value="high">Max</option><option value="max">Ultra</option></select></label>
         <label class="remix-option"><span>Format</span><select id="flyerFormat"><option value="png">PNG</option><option value="svg">SVG</option><option value="gif" hidden>GIF</option></select></label>
         <div id="designAnimationSettings" class="design-animation-settings" hidden>
-          <label class="remix-option"><span>Frames</span><span><input id="designFrameCount" type="range" min="2" max="16" value="9" aria-label="Frames"><output id="designFrameCountValue">9</output></span></label>
-          <label class="remix-option"><span>Frame duration</span><span><input id="designFrameDuration" type="range" min="20" max="2000" step="10" value="200" aria-label="Frame duration in milliseconds"><output id="designFrameDurationValue">200 ms</output></span></label>
+          <label class="remix-option"><span>Frames</span><span class="setting-range"><input id="designFrameCount" type="range" min="2" max="16" value="9" aria-label="Frames"><output id="designFrameCountValue">9</output></span></label>
+          <label class="remix-option"><span>Frame duration</span><span class="setting-range"><input id="designFrameDuration" type="range" min="20" max="2000" step="10" value="200" aria-label="Frame duration in milliseconds"><output id="designFrameDurationValue">200 ms</output></span></label>
           <div class="remix-option"><span>Loop length</span><output id="designLoopLength">1.8 s</output></div>
+          <p>2–16 frames · 20–2,000 ms per frame · Up to 32 s per loop</p>
         </div>
       </section>
     </section>
@@ -684,8 +695,13 @@
     const frameDuration=document.getElementById('designFrameDuration');
     let designWorkflow='still',stillFormat='png';
     function updateAnimationTiming(){
-      document.getElementById('designFrameCountValue').textContent=frameCount.value;
-      document.getElementById('designFrameDurationValue').textContent=frameDuration.value+' ms';
+      for(const [slider,value] of [[frameCount,frameCount.value],[frameDuration,frameDuration.value+' ms']]){
+        const track=slider.parentElement;
+        const progress=(Number(slider.value)-Number(slider.min))/(Number(slider.max)-Number(slider.min));
+        track.style.setProperty('--position',(progress*100)+'%');
+        track.querySelector('output').textContent=value;
+        slider.setAttribute('aria-valuetext',value);
+      }
       document.getElementById('designLoopLength').textContent=(Number(frameCount.value)*Number(frameDuration.value)/1000)+' s';
       refreshFlyerGenerate();
     }
@@ -698,6 +714,7 @@
       for(const item of workflowButtons)item.setAttribute('aria-pressed',String(item===button));
       flyerPrompt.placeholder=workflow.placeholder;
       document.getElementById('designAnimationSettings').hidden=!animated;
+      document.getElementById('designAspectLabel').textContent=animated?'Frame size':'Aspect Ratio';
       for(const option of flyerFormat.options){
         option.hidden=animated?option.value!=='gif':option.value==='gif';
         option.disabled=option.hidden;
