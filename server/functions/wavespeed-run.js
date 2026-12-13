@@ -10,15 +10,18 @@ exports.handler=async event=>{
  if(typeof body?.model==='string'&&body.model.startsWith('sand/magi-2/'))return require('./_higgsfield-jobs').run(event,body,user);
  try{
   const m=(await wave.catalogue()).find(m=>m.model_id===body.model);if(!m)return json(400,{error:'Choose a supported image or video model.'});
+  const designStudio=body.product==='design-studio';
+  if(designStudio&&!/^openai\/gpt-image-2\.6-sunburst\/(?:text-to-image|edit)$/.test(m.model_id))return json(400,{error:'Choose a supported Design Studio model.'});
   const quoteInputs={...(body.inputs||{})};const gpt=!wave.isFeatured(m.model_id)&&require('./_openai-direct').imageModel(m.model_id);const background=gpt?quoteInputs.background:undefined;
   if(gpt&&background!==undefined&&!['auto','opaque','transparent'].includes(background))return json(400,{error:'Choose a supported background.'});
   if(gpt&&!wave.schema(m).properties?.background)delete quoteInputs.background;
   const priced=await wave.quote(m,quoteInputs,{validate:body.quote!==true});
+  const credits=priced.credits+(designStudio?3:0);
   const sunburst=gpt==='gpt-image-2.5-sunburst';
   if(gpt&&!sunburst&&background!==undefined)priced.inputs.background=background;
-  if(body.quote===true)return json(200,{credits:priced.credits,model:m.model_id});
-  if(body.accepted_credits!==priced.credits)return json(409,{error:'Review the updated credit quote before generating.',credits:priced.credits});
-  const db=admin();const spend=await wallet.spend(db,user.id,priced.credits,debitId);if(spend.error)throw spend.error;if(spend.data===null)return json(402,{error:'Not enough credits. Please top up.'});
+  if(body.quote===true)return json(200,{credits,model:m.model_id});
+  if(body.accepted_credits!==credits)return json(409,{error:'Review the updated credit quote before generating.',credits});
+  const db=admin();const spend=await wallet.spend(db,user.id,credits,debitId);if(spend.error)throw spend.error;if(spend.data===null)return json(402,{error:'Not enough credits. Please top up.'});
   let started=false;
   try{
    const direct=!sunburst&&gpt;
@@ -37,10 +40,10 @@ exports.handler=async event=>{
    }
    providerId='ws:'+prediction;}
    started=true;const request_id=providerId;
-   const record=await db.from('jobs').insert({credit_debit_id: debitId,request_id,user_id:user.id,kind:m.type.includes('video')||['digital-human','motion-control'].includes(m.type)?'video':'image',model:m.model_id,prompt:String(priced.inputs.prompt||''),aspect:priced.inputs.aspect_ratio||'9:16',credits:priced.credits,status:'processing',...(direct?{meta:{provider:request_id.startsWith('oa:wsimg_')?'wavespeed':'openai',pricing_version:priced.pricing_version,provider_usd_quote:priced.provider_usd,pricing_source:'wavespeed',wavespeed_usd:priced.wavespeed_usd}}:{})});
+   const record=await db.from('jobs').insert({credit_debit_id: debitId,request_id,user_id:user.id,kind:m.type.includes('video')||['digital-human','motion-control'].includes(m.type)?'video':'image',model:m.model_id,prompt:String(priced.inputs.prompt||''),aspect:priced.inputs.aspect_ratio||'9:16',credits,status:'processing',...(direct?{meta:{provider:request_id.startsWith('oa:wsimg_')?'wavespeed':'openai',pricing_version:priced.pricing_version,provider_usd_quote:priced.provider_usd,pricing_source:'wavespeed',wavespeed_usd:priced.wavespeed_usd}}:{})});
    if(record.error){console.error('[wavespeed job persistence]',request_id);return json(500,{error:'Generation started but could not be saved. Contact support with '+request_id,request_id});}
-   return json(200,{request_id,charged:priced.credits,credits:spend.data});
-  }catch(e){if(!started&&!e.uncertain)await wallet.refund(db,user.id,priced.credits,debitId);throw e}
+   return json(200,{request_id,charged:credits,credits:spend.data});
+  }catch(e){if(!started&&!e.uncertain)await wallet.refund(db,user.id,credits,debitId);throw e}
  }catch(e){if(e.uncertain)return json(504,{error:'Submission could not be confirmed. Check your Library or contact support before retrying.'});return json(400,{error:String(e.message||'Could not complete this generation.').slice(0,500)})}
 };
 
