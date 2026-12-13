@@ -423,7 +423,8 @@
           <label class="remix-option"><span>Frames</span><span class="setting-range"><input id="designFrameCount" type="range" min="2" max="16" value="9" aria-label="Frames"><output id="designFrameCountValue">9</output></span></label>
           <label class="remix-option"><span>Frame duration</span><span class="setting-range"><input id="designFrameDuration" type="range" min="20" max="2000" step="10" value="200" aria-label="Frame duration in milliseconds"><output id="designFrameDurationValue">200 ms</output></span></label>
           <div class="remix-option"><span>Loop length</span><output id="designLoopLength">1.8 s</output></div>
-          <p>2–16 frames · 20–2,000 ms per frame · Up to 32 s per loop</p>
+          <label class="remix-option"><span>Extend loop to 62 seconds</span><input id="designExtendLoop" type="checkbox" aria-describedby="designLoopHelp"></label>
+          <p id="designLoopHelp">WaveSpeed generates 2–16 frames at 20–2,000 ms per frame. The 62-second option slows playback after generation.</p>
         </div>
       </section>
     </section>
@@ -694,6 +695,7 @@
     const frameCount=document.getElementById('designFrameCount');
     const frameDuration=document.getElementById('designFrameDuration');
     let designWorkflow='still',stillFormat='png';
+    const extendDesignLoop=document.getElementById('designExtendLoop');
     function updateAnimationTiming(){
       for(const [slider,value] of [[frameCount,frameCount.value],[frameDuration,frameDuration.value+' ms']]){
         const track=slider.parentElement;
@@ -702,7 +704,7 @@
         track.querySelector('output').textContent=value;
         slider.setAttribute('aria-valuetext',value);
       }
-      document.getElementById('designLoopLength').textContent=(Number(frameCount.value)*Number(frameDuration.value)/1000)+' s';
+      document.getElementById('designLoopLength').textContent=(extendDesignLoop.checked?62:Number(frameCount.value)*Number(frameDuration.value)/1000)+' s';
       refreshFlyerGenerate();
     }
     for(const button of workflowButtons)button.onclick=()=>{
@@ -723,7 +725,7 @@
       if(animated){frameCount.value=workflow.frames;frameDuration.value=workflow.delay;}
       updateAnimationTiming();
     };
-    for(const timing of [frameCount,frameDuration])timing.addEventListener('input',updateAnimationTiming);
+    for(const timing of [frameCount,frameDuration,extendDesignLoop])timing.addEventListener('input',updateAnimationTiming);
     flyerFormat.querySelector('[value="gif"]').disabled=true;
 
     const flyerAssets=new Map();
@@ -829,7 +831,7 @@
       void convert();
     }
 
-    async function showFlyerResult(id,format,number){
+    async function showFlyerResult(id,format,number,extendLoop){
       const tile=document.createElement('article');
       const status=document.createElement('p');
       status.className='flyer-upload-status';
@@ -858,6 +860,26 @@
           tile.append(image);
           if(format==='svg')addFlyerSvgDownload(tile,image,status,result,number,recover);
           tile.append(download);
+          if(extendLoop){
+            download.disabled=true;
+            status.textContent='Preparing the 62-second loop…';
+            try{
+              const gif=await flyerPng(result.url).catch(async()=>flyerPng(await recover()));
+              const output=window.retimeFuseGif(new Uint8Array(await gif.arrayBuffer()),62000);
+              const url=URL.createObjectURL(output);
+              image.src=url;
+              download.textContent='Download 62-second GIF';
+              download.onclick=()=>{
+                const link=document.createElement('a');
+                link.href=url;
+                link.download='fuseatelier-loop-62s-'+number+'.gif';
+                link.click();
+              };
+              status.textContent='';
+            }catch{
+              status.textContent='Could not extend this GIF. The original is available to download.';
+            }finally{download.disabled=false;}
+          }
           return;
         }
         await new Promise(resolve=>setTimeout(resolve,6000));
@@ -869,11 +891,12 @@
       if(flyerBusy)return;
       const assets=[...flyerAssets].flatMap(([prefix,images])=>images.map((image,index)=>({image,tag:'@'+prefix+'_'+(index+1)})));
       const format=flyerFormat.value;
+      const extendLoop=format==='gif'&&extendDesignLoop.checked;
       const batch=Number(document.getElementById('flyerBatch').value);
       const accepted=flyerQuote;
       flyerBusy=true;
       flyerGenerate.disabled=true;
-      const controls=[flyerPrompt,frameCount,frameDuration,...workflowButtons,...flyerOptions.querySelectorAll('select'),...flyerStudio.querySelectorAll('.flyer-attachments button,.flyer-attachments input')];
+      const controls=[flyerPrompt,frameCount,frameDuration,extendDesignLoop,...workflowButtons,...flyerOptions.querySelectorAll('select'),...flyerStudio.querySelectorAll('.flyer-attachments button,.flyer-attachments input')];
       controls.forEach(control=>control.disabled=true);
       let message='',started=0;
       try{
@@ -910,7 +933,7 @@
               if(!job.request_id)throw Error('Submission could not be confirmed. Check your Library before retrying.');
               started++;
               saveFlyerJob(job.request_id,request);
-              void showFlyerResult(job.request_id,format,started);
+              void showFlyerResult(job.request_id,format,started,extendLoop);
             }
             message=started===1?'Flyer submitted.':'Submitted '+started+' flyers.';
           }
@@ -1046,6 +1069,7 @@
   </script>
   
   <script src="fuse-shell.js?v=membership-20261211"></script>
+  <script src="design-gif-timing.js?v=1" defer></script>
   <script src="media-download.js?v=svg-download-20261213"></script>
   <script src="create-composer.js?v=gpt-image-26-sliders-20261213" defer></script>
   <script src="influencer-catalog.js?v=3" defer></script>
