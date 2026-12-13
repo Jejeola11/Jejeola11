@@ -54,7 +54,7 @@
   };
 
   const courseMeta={
-    design:{name:'Design & Flyers',href:'academy-v2.html?course=design'},
+    design:{name:'Design Captivating Flyers With AI',href:'academy-v2.html?course=design'},
     video:{name:'AI UGC & Influencer',href:'academy-v2.html?course=video'},
     influencer:{name:'Create & Monetize Viral AI Influencers',href:'influencer-course.html'},
     landing:{name:'Landing Page Design',href:'academy-v2.html?course=landing'},

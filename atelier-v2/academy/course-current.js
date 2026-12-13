@@ -16,8 +16,8 @@ const simpleLesson=(key,title)=>({key,n:'',title,dur:'',video:true,aspect:'9:16'
 const design=pillar('design');
 if(design){
   const old=oldLessons(design);
-  design.name='Design & Flyers';
-  design.sub='Skill 1 · Design & Flyers';
+  design.name='Design Captivating Flyers With AI';
+  design.sub='Skill 1 · Design Captivating Flyers With AI';
   design.modules=[
     {key:'flyer-m1',title:'Module 1',lessons:[
       cloneLesson(old,'flyer-1_1','Module 1.1 - The Four Rules That Makes Anything Designed'),

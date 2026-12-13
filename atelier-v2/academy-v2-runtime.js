@@ -3,7 +3,7 @@
  if(!stage)return;
  const fallbacks=['./media/beauty-snake.svg','./media/burger-ugc.svg','./media/luxury-bag.svg','./media/watch-chameleon.svg'];
  const CURRENT_SUPABASE_REF='rgbweaimkcndjznlazho';
- const CURRENT_COURSE_URL='/atelier-v2/academy/course-current.js?v=20260903-drive-titles';
+ const CURRENT_COURSE_URL='/atelier-v2/academy/course-current.js?v=design-title-20261213';
  const MONEY={key:'money',name:'The Money Engine System',sub:'Turn your skill into clients',modules:[{key:'money-start-module',title:'Start Here',lessons:[{key:'money-start',n:'',title:'1. Start Here - Understand The System First'}]},{key:'money-m1-module',title:'Module 1',lessons:[{key:'money-m1',n:'',title:'Module 1 - How It Works'}]},{key:'money-m2-module',title:'Module 2',lessons:[{key:'money-m2',n:'',title:'Module 2 - The 50 - Lead Hunt'}]},{key:'money-m3-module',title:'Module 3',lessons:[{key:'money-m3',n:'',title:'Module 3 - Find The Problem'}]},{key:'money-m4-module',title:'Module 4',lessons:[{key:'money-m4',n:'',title:'Module 4 - The Sample Engine'}]},{key:'money-m5-module',title:'Module 5',lessons:[{key:'money-m5',n:'',title:'Module 5 - Pitch & Follow Up'}]},{key:'money-m6-module',title:'Module 6',lessons:[{key:'money-m6',n:'',title:'Module 6 - Close The Deal'}]}]};
  let patched=false,tries=0;
  function doc(){try{return stage.contentDocument}catch(e){return null}}

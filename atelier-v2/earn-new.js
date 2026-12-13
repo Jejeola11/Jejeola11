@@ -12,7 +12,7 @@ const academyPrices=window.FuseAcademyPrices;
 const coursesAtOnePrice=academyPrices.saleActive();
 const academyOffers=[
  ...(coursesAtOnePrice?[['Any Academy course',academyPrices.December.course]]:[
-  ['Design & Flyers',academyPrices.amount('design')],
+  ['Design Captivating Flyers With AI',academyPrices.amount('design')],
   ['AI UGC & Influencer',academyPrices.amount('video')],
   ['Landing Page Design',academyPrices.amount('landing')],
   ['The Money Engine System',academyPrices.amount('money')],

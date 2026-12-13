@@ -3,7 +3,7 @@
 const stage=document.getElementById('stage');
 if(!stage)return;
 const COURSE_LABELS={
- design:'Flyer & Campaign Design',
+ design:'Design Captivating Flyers With AI',
  video:'AI UGC & Influencer',
  landing:'Landing Page Design',
  money:'The Money Engine System'
@@ -14,7 +14,7 @@ function currentCourseKey(d){
  const active=d.querySelector('.course-view.active');
  if(!active)return'';
  const title=(active.querySelector('.course-copy h1')?.textContent||'').trim().toLowerCase();
- if(title.includes('design & flyers'))return'design';
+ if(title.includes('design & flyers')||title.includes('design captivating flyers with ai'))return'design';
  if(title.includes('ugc')||title.includes('influencer'))return'video';
  if(title.includes('landing page'))return'landing';
  if(title.includes('money engine'))return'money';

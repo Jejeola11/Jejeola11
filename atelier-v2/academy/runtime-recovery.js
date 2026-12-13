@@ -4,7 +4,7 @@
 
   const PROGRESS_KEY='fuse-academy-progress-v1';
   const META={
-    design:{title:'Design & Flyers',desc:'Master the design foundations, working flyer anatomy, client workflow and practice briefs.',asset:'/atelier-v2/media/luxury-bag.svg',sell:'Sell as: Flyer & campaign design'},
+    design:{title:'Design Captivating Flyers With AI',desc:'Master the design foundations, working flyer anatomy, client workflow and practice briefs.',asset:'/atelier-v2/media/luxury-bag.svg',sell:'Sell as: Flyer & campaign design'},
     video:{title:'AI UGC & Influencer',desc:'Build AI UGC and product video skills you can package for brands without a traditional shoot.',asset:'/atelier-v2/media/burger-ugc.svg',sell:'Sell as: AI UGC & brand content'},
     landing:{title:'Landing Page Design',desc:'Learn the landing-page workflow from niche and brief to build, deployment and selling the service.',asset:'/atelier-v2/media/beauty-snake.svg',sell:'Sell as: Landing page design'},
     money:{title:'The Money Engine System',desc:'Turn the skill into a client-acquisition system: leads, problems, samples, pitches and closing.',asset:'/atelier-v2/media/watch-chameleon.svg',sell:'Outcome: Get your first client'}
