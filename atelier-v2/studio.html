@@ -256,7 +256,6 @@
       content:"";flex:0 0 2px;height:13px;border-radius:2px;background:#eeffe0;
     }
     .design-animation-settings .setting-range input {touch-action:pan-y}
-    .design-animation-settings > p {margin:8px 0 0;color:#b8cecc;font-size:12px}
     .flyer-attachments {margin-top:20px;min-width:0}
     .flyer-attachments h2 {margin:0 0 12px;font-size:clamp(16px,3vw,20px)}
     .flyer-upload {width:100%;margin:0;min-height:152px;padding:20px 12px;color:inherit}
@@ -423,8 +422,7 @@
           <label class="remix-option"><span>Frames</span><span class="setting-range"><input id="designFrameCount" type="range" min="2" max="16" value="9" aria-label="Frames"><output id="designFrameCountValue">9</output></span></label>
           <label class="remix-option"><span>Frame duration</span><span class="setting-range"><input id="designFrameDuration" type="range" min="20" max="2000" step="10" value="200" aria-label="Frame duration in milliseconds"><output id="designFrameDurationValue">200 ms</output></span></label>
           <div class="remix-option"><span>Loop length</span><output id="designLoopLength">1.8 s</output></div>
-          <label class="remix-option"><span>Extend loop to 62 seconds</span><input id="designExtendLoop" type="checkbox" aria-describedby="designLoopHelp"></label>
-          <p id="designLoopHelp">WaveSpeed generates 2–16 frames at 20–2,000 ms per frame. The 62-second option slows playback after generation.</p>
+          <label class="remix-option"><span>Extend loop to 62 seconds</span><input id="designExtendLoop" type="checkbox"></label>
         </div>
       </section>
     </section>
