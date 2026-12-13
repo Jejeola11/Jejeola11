@@ -577,6 +577,7 @@ function renderCompleted(root,turn){
   const done=document.createElement('span');done.textContent=outputs.length>1?'Layer '+(index+1)+' of '+outputs.length:'100% · Ready';
   const button=document.createElement('button');button.type='button';button.className='generation-download';button.textContent='↓ Download';
   button.onclick=()=>downloadResult(turn,button,url,index);footer.append(done,button);block.append(footer);root.append(block);
+  if(turn.product==='design-studio')void window.decorateDesignChatResult?.({turn,block,media,button,url,index});
  }
 }
 function estimatedProgress(t){if(t.status==='completed')return 100;if(t.status==='preparing')return 1;return Math.min(95,Math.max(2,Math.floor(2+93*(1-Math.exp(-(Date.now()-t.started_at)/120000)))))}
@@ -735,6 +736,47 @@ async function startInfluencerChat({request,credits,referenceUrls=[],mode='scrat
  }catch(error){turn.status='failed';turn.error=error.message||'Could not start generation.';turn._dirty=true;saveThreads();renderThreads();if(/not enough credits/i.test(turn.error))window.dispatchEvent(new Event('fuse-influencer-credits-low'));else note(turn.error)}
  finally{refreshBalance()}
 }
+window.startFuseDesignChat=async function({request,credits,batch,assets,format,extendLoop,prompt}){
+ if(state.busy||!state.historyReady)throw Error('Chat is not ready yet. Please try again.');
+ if(!activeChat()?.turns.some(turn=>turn.product==='design-studio')){
+  const now=new Date().toISOString();
+  const chat={id:crypto.randomUUID(),title:'Design Studio',renamed:true,turns:[],created_at:now,updated_at:now};
+  chats.unshift(chat);openChat(chat.id);
+ }
+ state.busy=true;
+ window.dispatchEvent(new Event('fuse-design-chat-enter'));
+ const {prompt:renderPrompt,images,...generationSettings}=request.inputs;
+ const turns=Array.from({length:batch},()=>({
+  id:crypto.randomUUID(),product:'design-studio',prompt,modelLabel:'Design Studio',model:request.model,
+  kind:'image',assets,designFormat:format,designExtendLoop:extendLoop,generationSettings,
+  generationBatch:batch,status:'preparing',started_at:Date.now()
+ }));
+ threads.push(...turns);saveThreads();renderThreads();
+ $('turn-'+turns[0].id)?.scrollIntoView({block:'start'});
+ try{
+  for(const [index,turn] of turns.entries()){
+   try{
+    const stage=$('turn-'+turn.id)?.querySelector('[data-stage]');
+    if(stage)stage.textContent='Submitting your generation…';
+    const job=await Fuse.api('wavespeed-run',{...request,accepted_credits:credits,client_request_id:turn.id});
+    if(!job.request_id)throw Error('Submission could not be confirmed. Check your Library before retrying.');
+    turn.request_id=job.request_id;turn.status='processing';turn.started_at=Date.now();
+    try{
+     const pending=JSON.parse(localStorage.getItem('fuse_pending_jobs')||'[]');
+     pending.push({request_id:job.request_id,endpoint:'job-status',mediaType:'image',label:'Design Studio',model:request.model,started_at:turn.started_at});
+     localStorage.setItem('fuse_pending_jobs',JSON.stringify(pending));
+    }catch{}
+   }catch(error){
+    turn.status='failed';turn.error=error.message||'Could not start your generation.';
+    for(const next of turns.slice(index+1)){
+     next.status='failed';next.error='This result was not submitted because an earlier submission failed.';
+    }
+    break;
+   }finally{saveThreads();renderThreads();void pollThreads();}
+  }
+ }finally{state.busy=false;refreshBalance();}
+};
+
 window.startFuseRemixChat=async function(request,credits,assets){
  if(state.busy||!state.historyReady)throw Error('Chat is not ready yet. Please try again.');
  if(!activeChat()?.turns.some(t=>t.modelLabel==='Scene Remix')){const now=new Date().toISOString(),c={id:crypto.randomUUID(),title:'Scene Remix',renamed:true,turns:[],created_at:now,updated_at:now};
