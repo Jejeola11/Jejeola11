@@ -240,15 +240,10 @@
       box-shadow:7px 9px 0 #b5e1d845;
       transform:rotate(-9deg);
     }
-    .design-workflows {
-      display:flex;gap:8px;margin-top:16px;overflow-x:auto;padding:3px 2px 6px;
-    }
-    .design-workflows button {
-      flex:none;padding:8px 12px;border:1px solid #517877;border-radius:999px;
-      background:#092226;color:#edfdf9;font-size:13px;
-    }
-    .design-workflows button[aria-pressed="true"] {
-      background:var(--fuse-chrome);border-color:transparent;color:#001012;
+    @media(max-width:560px){
+      .influencer-modes.design-workflows {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-radius:24px}
+      .design-workflows button {grid-column:span 2;min-width:0}
+      .design-workflows button:nth-child(n+4) {grid-column:span 3}
     }
     .design-animation-settings input {width:min(37vw,150px);accent-color:#dfff4e}
     .design-animation-settings output {font-size:13px;display:inline-block;min-width:3.5em;text-align:right}
@@ -362,12 +357,12 @@
           <h2>GENERATE STUNNING VISUALS WITH DESIGN STUDIO</h2>
         </div>
       </div>
-      <div class="design-workflows" role="group" aria-label="Design workflow">
+      <div class="influencer-modes design-workflows" role="group" aria-label="Design workflow">
         <button type="button" data-design-workflow="still" aria-pressed="true">Flyer</button>
-        <button type="button" data-design-workflow="loop" aria-pressed="false">Loop Effect</button>
+        <button type="button" data-design-workflow="loop" aria-pressed="false">Loop</button>
         <button type="button" data-design-workflow="gif" aria-pressed="false">GIF</button>
         <button type="button" data-design-workflow="cinemagraph" aria-pressed="false">Cinemagraph</button>
-        <button type="button" data-design-workflow="storyboard" aria-pressed="false">Animated Storyboard</button>
+        <button type="button" data-design-workflow="storyboard" aria-pressed="false">Animate Storyboard</button>
       </div>
       <section class="flyer-attachments" data-flyer-limit="3" data-flyer-tag="reference" aria-labelledby="flyerReferencesTitle">
         <h2 id="flyerReferencesTitle">Add References</h2>
@@ -377,7 +372,7 @@
             <span class="remix-icon" data-flyer-icon="poster"></span><span class="remix-icon" data-flyer-icon="layout"></span><span class="remix-icon" data-flyer-icon="palette"></span>
           </span>
           <strong>Add Your Flyer Inspirations</strong>
-          <small>Up to 3 Images</small>
+          <small>Optional · Up to 3 images</small>
         </button>
         <div class="flyer-tiles" hidden></div>
         <p class="flyer-upload-status" role="status"></p>
@@ -390,14 +385,14 @@
             <span class="remix-icon" data-flyer-icon="photo"></span><span class="remix-icon" data-flyer-icon="product"></span><span class="remix-icon" data-flyer-icon="logo"></span>
           </span>
           <strong>Add Resources you want to use in your flyer.</strong>
-          <small>Up to 10 images</small>
+          <small>Optional · Up to 10 images</small>
         </button>
         <div class="flyer-tiles" hidden></div>
         <p class="flyer-upload-status" role="status"></p>
       </section>
       <section class="flyer-attachments" aria-labelledby="flyerPromptTitle">
         <h2 id="flyerPromptTitle"><label for="flyerPrompt">Add Prompt</label></h2>
-        <p class="flyer-prompt-help" id="flyerPromptHelp">Type a tag like <strong>@reference_1</strong> or <strong>@resource_1</strong> to describe how to use an image. Tap any uploaded image to insert its tag at the cursor.</p>
+        <p class="flyer-prompt-help" id="flyerPromptHelp">You can start with a prompt alone. If you add images, type a tag like <strong>@reference_1</strong> or <strong>@resource_1</strong> to describe how to use an image. Tap any uploaded image to insert its tag at the cursor.</p>
         <textarea id="flyerPrompt" aria-describedby="flyerPromptHelp" placeholder="Describe the flyer you want to create"></textarea>
       </section>
       <div class="remix-actions">
