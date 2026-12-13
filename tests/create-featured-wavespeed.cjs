@@ -119,6 +119,55 @@ const assert=require('node:assert/strict');
  assert.equal(submitted.length,1);
  assert.equal(submitted[0].accepted_credits,3);
  assert.deepEqual(submitted[0].inputs.images,['https://cdn.example.com/first.png','https://cdn.example.com/last.png','https://cdn.example.com/upload.png']);
+ for(const family of ['sunburst','flare']){
+  const model={
+   id:'openai/gpt-image-2.6-'+family+'/text-to-image',
+   type:'text-to-image',featured:true,
+   schema:{required:['prompt'],properties:{
+    prompt:{type:'string'},
+    aspect_ratio:{enum:['1:1','16:9'],default:'1:1'},
+    quality:{enum:['low','medium','high','xhigh','max'],default:'medium'},
+    resolution:{enum:['1k','2k','4k'],default:'1k'},
+    output_format:{enum:['png','gif','svg'],default:'png'},
+    background:{enum:['opaque','transparent','auto'],default:'opaque'},
+    frame_count:{type:'integer',minimum:2,maximum:16,default:9},
+    frame_duration_ms:{type:'integer',minimum:20,maximum:2000,default:200},
+   }},
+  };
+  state.models.push(model);
+  select(model);
+  const choose=(setting,value)=>{
+   d.querySelector('button[title="'+setting+'"]').click();
+   const option=[...d.querySelectorAll('#choiceOptions button')].find(b=>b.textContent===value);
+   assert.ok(option,setting+' should offer '+value);
+   option.click();
+  };
+  assert.equal(inputs().quality,undefined);
+  assert.equal(inputs().aspect_ratio,undefined);
+  assert.equal(inputs().frame_count,undefined);
+  choose('Batch size','4 images');
+  assert.equal(state.batchSize,4);
+  choose('Quality','Extra High');
+  assert.equal(inputs().quality,'xhigh');
+  choose('Quality','Auto');
+  assert.equal(inputs().quality,undefined);
+  choose('Format','GIF');
+  const frames=d.querySelector('[data-setting=frame_count]');
+  frames.value='16';
+  frames.dispatchEvent(new window.Event('input'));
+  const delay=d.querySelector('[data-setting=frame_duration_ms]');
+  delay.value='2000';
+  delay.dispatchEvent(new window.Event('input'));
+  assert.equal(d.querySelector('[aria-label="Loop length"]').textContent,'32 s');
+  assert.equal(inputs().frame_count,16);
+  assert.equal(inputs().frame_duration_ms,2000);
+  choose('Format','SVG');
+  assert.equal(inputs().output_format,'svg');
+  assert.equal(inputs().frame_duration_ms,undefined);
+  choose('Background','Transparent');
+  assert.equal(inputs().output_format,'png');
+  assert.equal(d.querySelector('[data-setting=frame_count]'),null);
+ }
  await window.happyDOM.abort();
  console.log('PASS: featured modes, exact media roles, layer downloads, instant edit credits, advanced mask, and one-tap generation with a pending upload');
 })().catch(error=>{console.error(error);process.exitCode=1;});

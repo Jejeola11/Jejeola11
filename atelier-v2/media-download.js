@@ -43,7 +43,7 @@
 
   const openOnNextClick = new WeakMap();
 
-  async function download({ url, title, kind, button, recover, preferRecovery = false, onStatus = () => {} }) {
+  async function download({ url, title, kind, button, recover, preferRecovery = false, forceDownload = false, onStatus = () => {} }) {
     if (button?.disabled) return false;
     const label = button?.querySelector('span') || button;
     const original = label?.textContent || 'Download';
@@ -56,7 +56,8 @@
       return false;
     }
 
-    if (button && openOnNextClick.get(button) === asset.href) {
+    const canOpenInline = !forceDownload && !/\.svg$/i.test(asset.pathname);
+    if (canOpenInline && button && openOnNextClick.get(button) === asset.href) {
       clickLink(asset.href);
       onStatus('Use the browser’s save or download option in the opened file.');
       return true;
@@ -106,6 +107,11 @@
       }, 6000);
       return true;
     } catch (_) {
+      if (!canOpenInline) {
+        report('Try download again');
+        onStatus('Could not download this file. Please try again.');
+        return false;
+      }
       if (button) openOnNextClick.set(button, asset.href);
       report('Open file to save');
       onStatus('This host blocked direct download. Tap Open file to save.');

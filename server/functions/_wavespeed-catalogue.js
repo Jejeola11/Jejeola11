@@ -31,6 +31,13 @@ async function quote(m,raw,{validate=true}={}){
  // Quotes may omit required media URLs before upload; production may not.
  if(validate&&!check(input))throw Error('Check model settings: '+ajv.errorsText(check.errors,{separator:'; '}));
  if(!validate){const relaxed={...spec,required:[]};const fill=ajv.compile(relaxed);if(!fill(input))throw Error('Check model settings: '+ajv.errorsText(fill.errors));}
+ if(/^openai\/gpt-image-2\.6-(?:sunburst|flare)\//.test(m.model_id)){
+  if(input.background==='transparent')input.output_format='png';
+  if(input.output_format!=='gif'){
+   delete input.frame_count;
+   delete input.frame_duration_ms;
+  }
+ }
  if(spec.properties.enable_web_search)input.enable_web_search=false;
  if(spec.properties.enable_base64_output)input.enable_base64_output=false;if(spec.properties.enable_sync_mode)input.enable_sync_mode=false;
  // The featured endpoints use the provider schema's own limits and billable inputs.

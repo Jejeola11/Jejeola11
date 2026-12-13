@@ -25,7 +25,7 @@ const needsPrompt=()=>state.model?.featured?(schema().required||[]).includes('pr
 const isVideo=m=>m.type.includes('video')||['digital-human','motion-control','audio-to-video'].includes(m.type);
 function familyModes(m=state.model){if(!m)return [];const all=state.models.filter(x=>familyKey(x)===familyKey(m)&&(!state.toolScope||(isVideo(x)?'Video':'Image')===state.toolScope));return all.some(x=>x.provider==='higgsfield')?all.filter(x=>x.provider==='higgsfield'):all;}
 function defaults(m){const out={};for(const [k,p] of Object.entries(m.schema.properties||{})){if(p.default!==undefined)out[k]=p.default;else if(p.enum)out[k]=p.enum.includes('9:16')?'9:16':p.enum[0];else if(k==='duration')out[k]=Math.max(p.minimum||1,Math.min(p.maximum||30,5));}return out}
-function select(m,{keepSettings=false,openSettings=false,auto=false}={}){const wasAuto=state.autoMode;state.autoMode=auto;$('modelOpen').querySelector('[aria-hidden]').innerHTML=auto?'✦':isVideo(m)?'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m17 9 5-3v12l-5-3Z"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 18 6-6 4 4 3-3 5 5"/></svg>';if(m===state.model&&!keepSettings){if(wasAuto&&usesWaveSlots()){const assets=chosen();state.selected.clear();state.assetTarget=null;for(const asset of assets)attachAsset(asset);}renderChips();renderMediaPanel();refreshQuote();$('modelLabel').textContent=auto?'Auto mode':label(m);$('modelSheet').close();if(openSettings)$('settingsSheet').showModal();return;}const prev=state.settings;state.model=m;state.settings=defaults(m);if(keepSettings)for(const [k,p] of Object.entries(m.schema.properties||{})){if(isMedia(k,p)||k==='prompt'||prev[k]===undefined)continue;if(p.enum&&!p.enum.includes(prev[k]))continue;if(p.maximum!==undefined&&prev[k]>p.maximum)continue;if(p.minimum!==undefined&&prev[k]<p.minimum)continue;state.settings[k]=prev[k];}state.assetBindings={};state.selected.clear();state.assetTarget=null;state.quote=null;$('modelLabel').textContent=state.autoMode?'Auto mode':label(m);$('modelOpen').title=label(m)+' · '+modeName(m);$('modelSheet').close();renderSettings();renderChips();renderAssets();renderMediaPanel();refreshQuote();if(openSettings)$('settingsSheet').showModal();}
+function select(m,{keepSettings=false,openSettings=false,auto=false}={}){const wasAuto=state.autoMode;state.autoMode=auto;$('modelOpen').querySelector('[aria-hidden]').innerHTML=auto?'✦':isVideo(m)?'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m17 9 5-3v12l-5-3Z"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 18 6-6 4 4 3-3 5 5"/></svg>';if(m===state.model&&!keepSettings){if(wasAuto&&usesWaveSlots()){const assets=chosen();state.selected.clear();state.assetTarget=null;for(const asset of assets)attachAsset(asset);}renderChips();renderMediaPanel();refreshQuote();$('modelLabel').textContent=auto?'Auto mode':label(m);$('modelSheet').close();if(openSettings)$('settingsSheet').showModal();return;}const prev=state.settings;state.model=m;state.settings=defaults(m);if(gpt26()){delete state.settings.quality;if(!keepSettings)state.imageAutoAspect=true;}if(keepSettings)for(const [k,p] of Object.entries(m.schema.properties||{})){if(isMedia(k,p)||k==='prompt'||prev[k]===undefined)continue;if(p.enum&&!p.enum.includes(prev[k]))continue;if(p.maximum!==undefined&&prev[k]>p.maximum)continue;if(p.minimum!==undefined&&prev[k]<p.minimum)continue;state.settings[k]=prev[k];}state.assetBindings={};state.selected.clear();state.assetTarget=null;state.quote=null;$('modelLabel').textContent=state.autoMode?'Auto mode':label(m);$('modelOpen').title=label(m)+' · '+modeName(m);$('modelSheet').close();renderSettings();renderChips();renderAssets();renderMediaPanel();refreshQuote();if(openSettings)$('settingsSheet').showModal();}
 function families(){const map=new Map();for(const m of state.models){if(state.toolScope&&(isVideo(m)?'Video':'Image')!==state.toolScope)continue;const k=familyKey(m);if(!map.has(k))map.set(k,[]);map.get(k).push(m);}return [...map.values()].map(rows=>({model:rows.find(m=>m.provider==='higgsfield'&&m.type==='text-to-video')||rows.find(m=>m.type==='text-to-image'||m.type==='text-to-video')||rows[0],rows}));}
 function modelIcon(m){const provider=m.id.split('/')[0];return provider==='openai'?'✺':provider==='google'?'G':provider==='bytedance'?'▥':provider==='alibaba'?'✧':/flux/.test(m.id)?'△':/kling/.test(m.id)?'◎':'◇';}
 function renderModels(){const q=$('modelSearch').value.toLowerCase().trim(),root=$('modelOptions');root.replaceChildren();const list=families().filter(f=>(familyName(f.model)+' '+f.rows.map(m=>m.id+' '+m.id.split('/').at(-1).replaceAll('-',' ')+' '+modeName(m)+' '+m.description).join(' ')).toLowerCase().includes(q));
@@ -72,7 +72,7 @@ function resolveAutoModel(){
  if(isHF()){state.assetBindings={};if(props().image_url)state.assetBindings.image_url=chosen().filter(a=>a.kind==='image').slice(0,1).map(a=>a.id);else for(const [kind,key]of [['image','image_urls'],['video','video_urls'],['audio','audio_urls']])if(props()[key])state.assetBindings[key]=chosen().filter(a=>a.kind===kind).map(a=>a.id);renderMediaPanel();}
  $('modelLabel').textContent='Auto mode';$('modelOpen').querySelector('[aria-hidden]').textContent='✦';$('modelOpen').title='Auto mode · '+label(m);
 }
-const imageSettingLabels={aspect_ratio:'Aspect ratio',__batch:'Batch size',quality:'Quality',resolution:'Resolution',background:'Background'};
+const imageSettingLabels={aspect_ratio:'Aspect ratio',__batch:'Batch size',quality:'Quality',resolution:'Resolution',background:'Background',output_format:'Format'};
 const settingSvg=body=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">'+body+'</svg>';
 const settingsArtwork={
  mode:settingSvg('<path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/>'),
@@ -86,21 +86,98 @@ const settingsArtwork={
  background:settingSvg('<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18M4 9h8m-8 6h8m-4-12v6m0 6v6"/>'),
  format:settingSvg('<path d="M6 2h9l5 5v15H6V2Zm9 0v6h5M9 13h8m-8 4h8"/>')
 };
-const imageSettingIcons={aspect_ratio:settingsArtwork.aspect,__batch:settingsArtwork.batch,quality:settingsArtwork.quality,resolution:settingsArtwork.resolution,background:settingsArtwork.background};
+const imageSettingIcons={aspect_ratio:settingsArtwork.aspect,__batch:settingsArtwork.batch,quality:settingsArtwork.quality,resolution:settingsArtwork.resolution,background:settingsArtwork.background,output_format:settingsArtwork.format};
+const gpt26=()=>/^openai\/gpt-image-2\.6-(?:sunburst|flare)\//.test(state.model?.id);
+function imageSettingValue(key){
+ if(key==='__batch')return state.batchSize;
+ if(key==='aspect_ratio'&&state.imageAutoAspect!==false)return 'auto';
+ if(key==='output_format'&&gpt26()){
+  const format=state.settings.output_format??props().output_format?.default??'png';
+  if(state.settings.background==='transparent'||state.model.type!=='text-to-image'&&['gif','svg'].includes(format))return 'png';
+  return format;
+ }
+ return state.settings[key]??(key==='quality'&&gpt26()?'auto':props()[key]?.default??'auto');
+}
+function imageSettingText(key,value){
+ if(key==='__batch')return value+' image'+(value===1?'':'s');
+ if(key==='output_format')return String(value).toUpperCase();
+ if(value==='xhigh')return 'Extra High';
+ return String(value).replace(/^(auto|low|medium|high|max|opaque|transparent)$/,v=>v[0].toUpperCase()+v.slice(1)).replace(/^(\d+)k$/,'$1K');
+}
 function imageChoices(key,p){
  const root=$('choiceOptions');root.replaceChildren();$('choiceTitle').textContent=imageSettingLabels[key];
- const values=key==='__batch'?[1,2,3,4]:key==='aspect_ratio'?['auto',...(p.enum||[])].filter((v,i,a)=>a.indexOf(v)===i):p.enum||[];
- const current=key==='__batch'?state.batchSize:state.settings[key]??'auto';
- for(const value of values){const b=document.createElement('button');b.type='button';b.className='ratio-option';b.setAttribute('aria-pressed',String(String(value)===String(current)));b.innerHTML='<span>'+esc(key==='__batch'?value+' image'+(value>1?'s':''):String(value)==='auto'?'Auto':String(value).replace(/^(low|medium|high|opaque|transparent)$/i,v=>v[0].toUpperCase()+v.slice(1)).replace(/k$/,'K'))+'</span><i aria-hidden="true"></i>';b.onclick=()=>{if(key==='__batch')state.batchSize=value;else if(key==='aspect_ratio'){state.imageAutoAspect=value==='auto';if(value==='auto')delete state.settings[key];else state.settings[key]=value;}else state.settings[key]=value;if(key==='background'&&value==='transparent'&&state.settings.output_format==='jpeg')state.settings.output_format='png';$('settingChoices').close();renderSettings();refreshQuote()};root.append(b);}$('settingChoices').showModal();
+ const values=[...new Set(key==='aspect_ratio'||key==='quality'&&gpt26()?['auto',...p.enum]:p.enum)];
+ for(const value of values){
+  const b=document.createElement('button');b.type='button';b.className='ratio-option';
+  b.setAttribute('aria-pressed',String(value===imageSettingValue(key)));
+  b.innerHTML='<span>'+esc(imageSettingText(key,value))+'</span><i aria-hidden="true"></i>';
+  b.onclick=()=>{
+   if(key==='__batch')state.batchSize=value;
+   else if(key==='aspect_ratio'){
+    state.imageAutoAspect=value==='auto';
+    if(value==='auto')delete state.settings[key];else state.settings[key]=value;
+   }else if(key==='quality'&&gpt26()&&value==='auto')delete state.settings[key];
+   else state.settings[key]=value;
+   if(key==='background'&&value==='transparent'&&(gpt26()||state.settings.output_format==='jpeg'))state.settings.output_format='png';
+   $('settingChoices').close();renderSettings();refreshQuote();
+  };
+  root.append(b);
+ }
+ $('settingChoices').showModal();
+}
+function appendGifSettings(root,spec){
+ const keys=['frame_count','frame_duration_ms'];
+ if(!keys.every(key=>spec[key]))return;
+ const loop=document.createElement('output');loop.setAttribute('aria-label','Loop length');
+ const update=()=>{
+  const [count,delay]=keys.map(key=>Number(state.settings[key]??spec[key].default));
+  loop.textContent=(count*Math.round(delay/10)/100)+' s';
+ };
+ for(const [index,key] of keys.entries()){
+  const p=spec[key],row=document.createElement('label'),input=document.createElement('input');
+  row.className='setting-row image-setting-row';
+  const title=document.createElement('span');
+  title.textContent=index===0?'Frames':'Frame duration (ms)';
+  input.type='number';input.className='setting-text';input.dataset.setting=key;
+  input.min=p.minimum;input.max=p.maximum;input.step=index===0?'1':'10';
+  input.value=state.settings[key]??p.default;
+  input.oninput=()=>{
+   if(!Number.isFinite(input.valueAsNumber))return;
+   const step=Number(input.step);
+   state.settings[key]=Math.max(p.minimum,Math.min(p.maximum,Math.round(input.valueAsNumber/step)*step));
+   update();
+  };
+  input.onchange=()=>{input.value=state.settings[key]??p.default;};
+  row.append(title,input);root.append(row);
+ }
+ const row=document.createElement('div');row.className='setting-row image-setting-row';
+ const title=document.createElement('span');title.textContent='Loop length';
+ row.append(title,loop);root.append(row);update();
 }
 function renderImageSettings(root){
  $('settingsSheet').classList.add('image-settings-sheet');const spec=props(),gpt=state.model.id.startsWith('openai/gpt-image-')&&!state.model.featured;
  if(state.model.featured)appendMode(root);
  const fields=[['aspect_ratio',spec.aspect_ratio],['__batch',{enum:[1,2,3,4]}],['quality',spec.quality],['resolution',spec.resolution],['background',spec.background||(gpt?{enum:state.model.id.split('/')[1]==='gpt-image-2'?['auto','opaque']:['auto','opaque','transparent']}:null)]];
- for(const [key,p]of fields){if(state.model.featured&&!p)continue;const row=document.createElement('div');row.className='setting-row image-setting-row';row.innerHTML='<span class="setting-title"><i aria-hidden="true">'+imageSettingIcons[key]+'</i><strong>'+imageSettingLabels[key]+'</strong></span>';const b=document.createElement('button');b.type='button';b.className='setting-choice';let value=key==='__batch'?state.batchSize+' image'+(state.batchSize>1?'s':''):state.settings[key]??(key==='aspect_ratio'||(key==='background'&&gpt)?'auto':'Native');if(key==='aspect_ratio'&&state.imageAutoAspect!==false)value='auto';b.innerHTML='<span>'+esc(String(value).replace(/^(auto|low|medium|high|opaque|transparent)$/i,v=>v[0].toUpperCase()+v.slice(1)).replace(/k$/,'K'))+'</span><i aria-hidden="true">⌄</i>';b.disabled=!p?.enum?.length;b.title=b.disabled?'Managed automatically by this model':imageSettingLabels[key];b.onclick=()=>imageChoices(key,p);row.append(b);root.append(row);}
+ if(gpt26()&&spec.output_format){
+  let formats=spec.output_format.enum;
+  if(state.model.type!=='text-to-image')formats=formats.filter(value=>value!=='gif'&&value!=='svg');
+  if(state.settings.background==='transparent')formats=['png'];
+  fields.push(['output_format',{...spec.output_format,enum:formats}]);
+ }
+ for(const [key,p]of fields){
+  if(state.model.featured&&!p)continue;
+  const row=document.createElement('div');row.className='setting-row image-setting-row';
+  row.innerHTML='<span class="setting-title"><i aria-hidden="true">'+imageSettingIcons[key]+'</i><strong>'+imageSettingLabels[key]+'</strong></span>';
+  const b=document.createElement('button');b.type='button';b.className='setting-choice';
+  b.innerHTML='<span>'+esc(imageSettingText(key,imageSettingValue(key)))+'</span><i aria-hidden="true">⌄</i>';
+  b.disabled=!p?.enum?.length;
+  b.title=b.disabled?'Managed automatically by this model':imageSettingLabels[key];
+  b.onclick=()=>imageChoices(key,p);row.append(b);root.append(row);
+ }
+ if(gpt26()&&state.model.type==='text-to-image'&&imageSettingValue('output_format')==='gif')appendGifSettings(root,spec);
  if(state.model.featured&&spec.num_layers)appendImageSetting(root,'num_layers',spec.num_layers);
  // Keep mode and provider-specific options available without crowding the core five rows.
- const extra=Object.entries(spec).filter(([k,p])=>!['prompt','aspect_ratio','quality','resolution','background','enable_sync_mode','enable_base64_output','enable_web_search','num_images','num_outputs','batch_size','num_layers'].includes(k)&&!isMedia(k,p));
+ const extra=Object.entries(spec).filter(([k,p])=>!['prompt','aspect_ratio','quality','resolution','background','enable_sync_mode','enable_base64_output','enable_web_search','num_images','num_outputs','batch_size','num_layers'].includes(k)&&!(gpt26()&&['output_format','frame_count','frame_duration_ms'].includes(k))&&!isMedia(k,p));
  const overlays=usesWaveSlots()?mediaFields().filter(advancedImageAsset):[];
  if((!state.model.featured&&familyModes().length>1)||extra.length||overlays.length){const details=document.createElement('details');details.className='image-settings-more';const summary=document.createElement('summary');summary.textContent='More settings';details.append(summary);if(!state.model.featured&&familyModes().length>1){const mode=document.createElement('button');mode.type='button';mode.className='setting-choice';mode.textContent='Mode: '+modeName(state.model)+' ⌄';mode.onclick=pickMode;details.append(mode);}for(const [key,p]of extra){if(!p.enum){if(state.model.featured&&(p.type==='boolean'||Number.isFinite(p.minimum)&&Number.isFinite(p.maximum)))appendImageSetting(details,key,p);continue;}const b=document.createElement('button');b.type='button';b.className='setting-choice';b.textContent=key.replaceAll('_',' ')+': '+String(state.settings[key]??'Auto')+' ⌄';b.onclick=()=>pickSetting(key,p);details.append(b);}
   for(const key of overlays){
@@ -335,6 +412,14 @@ function renderMediaPanel(){let root=$('composerMedia');if(!root){root=document.
  const strip=document.createElement('div');strip.className='reference-preview-strip';for(const a of chosen().filter(a=>['image_urls','video_urls','audio_urls'].some(key=>(state.assetBindings[key]||[]).includes(a.id)))){const item=document.createElement('div');item.className='composer-file';item.append(thumbnail(a));const label=document.createElement('small');label.className='reference-order';label.textContent='@'+a.kind+' '+(chosen().filter(x=>x.kind===a.kind).findIndex(x=>x.id===a.id)+1);item.append(label);const rm=document.createElement('button');rm.type='button';rm.textContent='×';rm.setAttribute('aria-label','Remove '+a.name);rm.onclick=()=>{removeAsset(a.id);renderMediaPanel();renderAssets();refreshQuote()};item.append(rm);strip.append(item);}root.append(strip);}}
 }
 function boundInputs(urls,validate){const out={...state.settings};const text=moviePrompt($('createPrompt').value.trim());if(props().enable_web_search)out.enable_web_search=false;if(props().prompt&&(text||(schema().required||[]).includes('prompt')))out.prompt=referencePrompt(text,validate);for(const [key,p] of Object.entries(props())){if(!isMedia(key,p))continue;const selected=boundAssets(key),value=a=>urls.find(u=>u.id===a.id)?.url||a.url||'https://example.com/reference';if(selected.length)out[key]=p.type==='array'?selected.map(value):value(selected[0]);if(validate&&(schema().required||[]).includes(key)&&!selected.length)throw Error('Add '+(usesWaveSlots()?mediaTitle(key).toLowerCase():key==='image_url'?'a start frame':'the source video')+' first.');}
+ if(gpt26()){
+  if(props().output_format)out.output_format=imageSettingValue('output_format');
+  if(state.imageAutoAspect!==false)delete out.aspect_ratio;
+  if(out.output_format!=='gif'||state.model.type!=='text-to-image'){
+   delete out.frame_count;
+   delete out.frame_duration_ms;
+  }
+ }
  if(out.mask_image||out.markup_image)delete out.aspect_ratio;
  return out;
 }
@@ -501,7 +586,7 @@ async function headers(){
 function removePending(id){try{localStorage.setItem('fuse_pending_jobs',JSON.stringify(JSON.parse(localStorage.getItem('fuse_pending_jobs')||'[]').filter(j=>j.request_id!==id)))}catch{}}
 async function pollThreads(){if(polling||document.hidden)return;const pending=allTurns().filter(t=>t.status==='processing'&&t.request_id);if(!pending.length)return;polling=true;try{const auth=await headers();for(const t of pending){try{const r=await fetch('/api/job-status?id='+encodeURIComponent(t.request_id),{headers:auth,cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'Could not check generation');if(data.message){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent=creationMessage(data.message);}if(data.status==='completed'&&/^https:\/\//.test(data.url||'')){t.status='completed';t.url=data.url;if(Array.isArray(data.urls))t.urls=data.urls.filter(url=>typeof url==='string'&&/^https:\/\//.test(url));t._dirty=true;removePending(t.request_id);saveThreads();renderThreads()}else if(data.status==='failed'){t.status='failed';t.error=data.error||'Generation failed.';t._dirty=true;removePending(t.request_id);saveThreads();renderThreads()}}catch(e){const stage=$('turn-'+t.id)?.querySelector('[data-stage]');if(stage)stage.textContent='Reconnecting… Your generation is saved.'}}}catch(e){note(e.message)}finally{polling=false}}
 async function downloadResult(t,button,url=t.url,index=0){if(!window.FuseDownload)return note('Please refresh to load downloads.');const recover=['image','video'].includes(t.kind)&&t.request_id?async()=>(await Fuse.api('creation-download',{id:t.request_id,output_index:index})).url:undefined;
- await FuseDownload.download({url,title:t.product==='influencer-sheet'?'character-sheet':t.urls?.length>1?'layer-'+(index+1):t.prompt,kind:t.kind,button,recover,preferRecovery:t.product==='influencer-sheet',onStatus:message=>note(message)});}
+ await FuseDownload.download({url,title:t.product==='influencer-sheet'?'character-sheet':t.urls?.length>1?'layer-'+(index+1):t.prompt,kind:t.kind,button,recover,preferRecovery:t.product==='influencer-sheet',forceDownload:t.generationSettings?.output_format==='svg',onStatus:message=>note(message)});}
 const referenceUploads=new WeakMap();
 const uploadLanes=[Promise.resolve(),Promise.resolve(),Promise.resolve()];
 let nextUploadLane=0;
