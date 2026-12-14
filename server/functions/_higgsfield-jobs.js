@@ -38,7 +38,7 @@ async function run(event,provided,authenticatedUser){
    return json(200,{request_id,charged:priced.credits,credits:spend.data,provider:'higgsfield'});
   }catch(e){
    if(e.uncertain){await db.from('jobs').update({meta:{...job.meta,submitting:false,submission_unknown:true},error_message:'Provider submission needs reconciliation. Do not resubmit.'}).eq('request_id',request_id);return json(200,{request_id,charged:priced.credits,warning:'Submission is being checked. Do not submit again.'});}
-   const modelName=m.model_id===hf.HAPPY_WAN?'Happy Wan':remix?'Genjutsu':m.model_id.startsWith(hf.MAGI_PREFIX)?'MAGI‑2':'Seedance';
+   const modelName=hf.happyIds.includes(m.model_id)?'Happy Wan':remix?'Genjutsu':m.model_id.startsWith(hf.MAGI_PREFIX)?'MAGI‑2':'Seedance';
    const message=e.message.replaceAll('Seedance',modelName);
    const returned=await refund(db,job,message);return json(502,{error:message,refunded:returned?priced.credits:0});
   }
@@ -48,7 +48,7 @@ async function status(db,user,job){
  if(job.status==='generating')return json(200,{status:'processing'});
  if(!job.meta?.higgsfield_request_id)return json(200,{status:'processing',message:job.meta?.submission_unknown?'Submission is being checked. Do not resubmit.':'Submitting to Higgsfield…'});
  let result;try{result=await (job.meta.renderProvider==='wavespeed'?hf.pollMagi:hf.poll)(job.meta.higgsfield_request_id);}catch{return json(200,{status:'processing'});}
- if(result.status==='failed'){if(job.model===hf.HAPPY_WAN)result.error=result.error.replaceAll('Seedance','Happy Wan');const returned=await refund(db,job,result.error);return json(200,{status:'failed',error:result.error+(returned?' Your Fuse credits have been returned.':' Please contact support about your credit return.')});}
+ if(result.status==='failed'){if(hf.happyIds.includes(job.model))result.error=result.error.replaceAll('Seedance','Happy Wan');const returned=await refund(db,job,result.error);return json(200,{status:'failed',error:result.error+(returned?' Your Fuse credits have been returned.':' Please contact support about your credit return.')});}
  if(result.status!=='completed')return json(200,{status:'processing'});
  const claim=await db.from('jobs').update({status:'generating'}).eq('request_id',job.request_id).eq('status','processing').select().maybeSingle();
  if(claim.error||!claim.data)return json(200,{status:'processing'});
