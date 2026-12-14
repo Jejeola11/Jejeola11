@@ -39,18 +39,55 @@ function renderModels(){const q=$('modelSearch').value.toLowerCase().trim(),root
  if(!list.length){const empty=document.createElement('p');empty.className='settings-help';empty.textContent='No models found.';root.append(empty);}
 }
 
+// Progress updates render only the thread. Studio selection changes on navigation or submission.
+const builders={Flyer:$('flyerStudio'),Remix:$('remixBuilder'),Influencer:$('influencerBuilder')};
+let currentStudio=null;
+function showStudio(category, scroll=false){
+ currentStudio=category;
+ state.pendingTool=null;
+ for(const [key,panel] of Object.entries(builders))panel.hidden=key!==category;
+ const agent=document.querySelector('.create-agent');
+ agent.hidden=!!builders[category];
+ $('movieControls').hidden=category!=='Movies';
+ $('createToolStatus').textContent='';
+ for(const card of document.querySelectorAll('[data-create-tool]'))card.setAttribute('aria-pressed',String(card.dataset.createTool===category));
+ if(scroll){
+  const target=builders[category]||agent;
+  target.querySelector('h1')?.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+ }
+}
+function restoreStudio(turn){
+ const category=turn?.studioTool || (turn?.product==='design-studio'?'Flyer':turn?.product==='influencer-sheet'?'Influencer':turn?.modelLabel==='Scene Remix'?'Remix':null);
+ showStudio(category);
+ if(category==='Flyer' && turn.designWorkflow){
+  const button=[...builders.Flyer.querySelectorAll('[data-design-workflow]')].find(b=>b.dataset.designWorkflow===turn.designWorkflow);
+  if(button?.getAttribute('aria-pressed')==='false')button.click();
+ }
+ if(category==='Influencer')window.dispatchEvent(new CustomEvent('fuse-create-chat-change',{detail:{influencer:true,mode:turn.influencerMode}}));
+ if(category && !builders[category])state.toolScope=category==='Movies'?'Video':category;
+}
+for(const id of ['flyerStudioBack','remixBack','influencerBack'])$(id).onclick=()=>{
+ showStudio(null,true);
+ state.toolScope=null;
+ if(threads.length&&!state.busy)newChat(false);
+};
+window.openFuseRemix=()=>activateTool('Remix');
 function activateTool(category){
- if(state.busy||state.uploading)return note('Wait for the current submission or upload to finish.');
- if(['Page','Flyer'].includes(category))return;
- if(category==='Influencer'){$('movieControls').hidden=true;window.dispatchEvent(new CustomEvent('fuse-influencer-open'));return;}
- window.dispatchEvent(new CustomEvent('fuse-influencer-close'));
+ if(state.busy||state.uploading){$('createToolStatus').textContent='Wait for the current submission or upload to finish.';return;}
+ if(category==='Page')return;
+ if(builders[category]){
+  showStudio(category,true);
+  if(category==='Remix')window.refreshRemixPending?.();
+  return;
+ }
  if(!state.models.length){state.pendingTool=category;return note('Loading creation models…');}
  const scope=['Video','Movies','Lipsync','UGC'].includes(category)?'Video':'Image';
  if(category==='Voice'){note('Voice cloning is not available in this chat yet.');return;}
  const preferred=scope==='Video'?'bytedance/seedance-2.5/text-to-video':'openai/gpt-image-2.5-sunburst/text-to-image';
  const model=state.models.find(m=>m.id===preferred)||state.models.find(m=>(isVideo(m)?'Video':'Image')===scope);
  if(!model)return note(scope+' models are temporarily unavailable.');
- $('movieControls').hidden=category!=='Movies';
+ showStudio(category);
  state.toolScope=scope;state.category=scope;
  select(model,{auto:true});resolveAutoModel();renderModels();renderSettings();refreshQuote();
  for(const card of document.querySelectorAll('[data-create-tool]'))card.setAttribute('aria-pressed',String(card.dataset.createTool===category));
@@ -489,7 +526,7 @@ function restoreGenerationSettings(){
  state.imageAutoAspect=last.generationAutoAspect!==false;
  select(model,{keepSettings:true});
 }
-function openChat(id){if(state.busy)return note('Please wait while your generation is submitted.');const c=chats.find(c=>c.id===id);if(!c)return;activeChatId=id;threads=c.turns;$('createPrompt').value='';state.selected.clear();state.assetBindings={};restoreGenerationSettings();renderChips();renderMediaPanel();renderAssets();renderThreads();renderChatMenu();persistChats();closeChatMenu();note('');refreshQuote();const last=threads.findLast(t=>t.product==='influencer-sheet');window.dispatchEvent(new CustomEvent('fuse-create-chat-change',{detail:{influencer:!!last,mode:last?.influencerMode}}))}
+function openChat(id){if(state.busy)return note('Please wait while your generation is submitted.');const c=chats.find(c=>c.id===id);if(!c)return;activeChatId=id;threads=c.turns;$('createPrompt').value='';state.selected.clear();state.assetBindings={};restoreGenerationSettings();renderChips();renderMediaPanel();renderAssets();renderThreads();renderChatMenu();persistChats();closeChatMenu();note('');restoreStudio(threads.at(-1));refreshQuote()}
 function newChat(focus=true){if(state.busy)return note('Please wait while your generation is submitted.');const empty=chats.find(c=>!c.turns.length);if(empty)return openChat(empty.id);const now=new Date().toISOString(),c={id:crypto.randomUUID(),title:'New chat',renamed:false,turns:[],created_at:now,updated_at:now};chats.unshift(c);openChat(c.id);if(focus)$('createPrompt').focus()}
 function renameChat(c,row){row.replaceChildren();const form=document.createElement('form'),input=document.createElement('input'),save=document.createElement('button');form.className='chat-rename-form';input.value=c.title;input.maxLength=80;input.setAttribute('aria-label','Chat name');save.type='submit';save.textContent='Save';form.append(input,save);form.onsubmit=e=>{e.preventDefault();const title=input.value.trim();if(!title)return; c.title=title;c.renamed=true;c.updated_at=new Date().toISOString();dirtyChats.add(c.id);persistChats();renderChatMenu();syncChats()};input.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();renderChatMenu()}};row.append(form);input.focus();input.select()}
 function renderChatMenu(){const menu=$('accountMenu');if(!menu)return;const nav=menu.querySelector('nav');if(!nav)return;nav.setAttribute('aria-label','Create chats');nav.replaceChildren();const start=document.createElement('button');start.type='button';start.className='chat-new';start.textContent='+ New chat';start.onclick=()=>newChat();nav.append(start);const list=document.createElement('div');list.className='chat-history';for(const c of [...chats].sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at))){const row=document.createElement('div');row.className='chat-menu-row';const open=document.createElement('button');open.type='button';open.className='chat-open';open.textContent=c.title;open.title=c.title;open.setAttribute('aria-current',c.id===activeChatId?'true':'false');open.onclick=()=>openChat(c.id);const rename=document.createElement('button');rename.type='button';rename.className='chat-rename';rename.textContent='✎';rename.setAttribute('aria-label','Rename '+c.title);rename.onclick=()=>renameChat(c,row);row.append(open,rename);list.append(row)}nav.append(list);menu.setAttribute('aria-label','Your Create chats');$('menuToggle')?.setAttribute('aria-label','Open chats')}
@@ -549,7 +586,7 @@ function renderThreads(){const root=$('generationChat');
  const ids=new Set(threads.map(t=>'turn-'+t.id));
  for(const child of [...root.children])if(!ids.has(child.id))child.remove();
  let cursor=root.firstElementChild;
- window.dispatchEvent(new CustomEvent('fuse-remix-chat-view',{detail:threads.some(t=>t.modelLabel==='Scene Remix')}));document.body.classList.toggle('has-generations',threads.length>0);for(const t of threads){
+ document.body.classList.toggle('has-generations',threads.length>0);for(const t of threads){
  const previous=document.getElementById('turn-'+t.id);
  const cached=renderedTurns.get(t);
  if(cached?.article===previous&&cached.status===t.status&&cached.url===t.url&&cached.error===t.error&&cached.assets===t.assets&&cached.requestId===t.request_id){
@@ -682,7 +719,7 @@ async function generate(){
   feedback='Tap Generate to use '+state.quote+' credits.';
   return;
  }
- const makeTurn=()=>({id:crypto.randomUUID(),prompt:request.prompt||label(model),modelLabel:label(model),model:model.id,kind:isVideo(model)?'video':'image',assets:assets.map(a=>({name:a.name,kind:a.kind,preview:a.preview||a.url})),status:'preparing',started_at:Date.now()});
+ const makeTurn=()=>({studioTool:currentStudio,id:crypto.randomUUID(),prompt:request.prompt||label(model),modelLabel:label(model),model:model.id,kind:isVideo(model)?'video':'image',assets:assets.map(a=>({name:a.name,kind:a.kind,preview:a.preview||a.url})),status:'preparing',started_at:Date.now()});
  if(!activeChat()){const now=new Date().toISOString(),c={id:crypto.randomUUID(),title:shortTitle(request.prompt),renamed:false,turns:threads,created_at:now,updated_at:now};chats.unshift(c);activeChatId=c.id;}
  batch=Array.from({length:count},makeTurn);threads.push(...batch);saveThreads();renderThreads();note('');
  $('turn-'+batch[0].id)?.querySelector('.generation-result')?.scrollIntoView({block:'center'});
@@ -715,7 +752,7 @@ async function generate(){
 
 async function restoreThreads(){try{const session=await studioSession();if(!session?.user?.id)return;chatUser=session.user.id;threadKey='fuse_create_chats_'+chatUser;const stored=JSON.parse(localStorage.getItem(threadKey)||'null');if(stored&&Array.isArray(stored.chats)){chats=stored.chats;activeChatId=stored.active}const legacy=JSON.parse(localStorage.getItem('fuse_create_chat_'+chatUser)||'[]');if(!chats.length&&Array.isArray(legacy)&&legacy.length){const now=new Date().toISOString();chats=[{legacyImported:true,id:crypto.randomUUID(),title:shortTitle(legacy[0].prompt),renamed:false,turns:legacy,created_at:now,updated_at:now}];dirtyChats.add(chats[0].id)}
  try{const sb=await Fuse.client();const {data,error}=await withDeadline(sb.from('create_chats').select('id,title,renamed,turns,created_at,updated_at').eq('user_id',chatUser).order('updated_at',{ascending:false}).limit(100),8000,'Could not load saved chats.');if(error)throw error;for(const remote of data||[]){const imported=chats.find(c=>c.legacyImported&&c.turns.some(t=>t.request_id&&(remote.turns||[]).some(r=>r.request_id===t.request_id)));if(imported){dirtyChats.delete(imported.id);if(activeChatId===imported.id)activeChatId=remote.id;imported.id=remote.id;delete imported.legacyImported;imported.updated_at=new Date().toISOString();dirtyChats.add(imported.id);}const i=chats.findIndex(c=>c.id===remote.id);if(i<0)chats.push(remote);else if(Date.parse(remote.updated_at)>Date.parse(chats[i].updated_at))chats[i]=remote;else if(Date.parse(remote.updated_at)<Date.parse(chats[i].updated_at))dirtyChats.add(remote.id)}for(const c of chats)if(!(data||[]).some(r=>r.id===c.id))dirtyChats.add(c.id)}catch{note('Showing chats saved on this device. Account sync will retry.')}
- for(const t of allTurns())if(t.status==='preparing'){t.status='failed';t.error='Submission was interrupted. Check Library before submitting again.'}if(!$('createPrompt').value&&!state.selected.size)newChat(false);else{activeChatId='';renderChatMenu();}syncChats();pollThreads()}catch{threads=[];renderChatMenu()}finally{state.historyReady=true;renderCreditNotice();showReferenceStatus()}}
+ for(const t of allTurns())if(t.status==='preparing'){t.status='failed';t.error='Submission was interrupted. Check Library before submitting again.'}if(!currentStudio&&!$('createPrompt').value&&!state.selected.size)newChat(false);else{activeChatId='';renderChatMenu();}syncChats();pollThreads()}catch{threads=[];renderChatMenu()}finally{state.historyReady=true;renderCreditNotice();showReferenceStatus()}}
 async function startInfluencerChat({request,credits,referenceUrls=[],mode='scratch',selections=[],customPrompt=''}) {
  if(state.busy)return note('Wait for the current generation to finish.');
  if(!state.historyReady)return note('Chats are still loading. Try again in a moment.');
@@ -725,7 +762,7 @@ async function startInfluencerChat({request,credits,referenceUrls=[],mode='scrat
  }
  const turn={id:crypto.randomUUID(),product:'influencer-sheet',influencerMode:mode,selections,customPrompt,prompt:request.prompt,modelLabel:'Create Influencer',model:request.model,kind:'image',assets:referenceUrls.map((url,i)=>({name:i===0?'Face or style reference':'Selected settings',kind:'image',url})),status:'preparing',started_at:Date.now()};
  threads.push(turn);saveThreads();renderThreads();
- window.dispatchEvent(new Event('fuse-influencer-chat-enter'));
+ showStudio('Influencer');
  document.querySelector('#turn-'+turn.id)?.scrollIntoView({behavior:'smooth',block:'start'});
  try{
   const job=await Fuse.api('generate',{...request,accepted_credits:credits,reference_image_urls:referenceUrls,client_request_id:turn.id});
@@ -736,7 +773,7 @@ async function startInfluencerChat({request,credits,referenceUrls=[],mode='scrat
  }catch(error){turn.status='failed';turn.error=error.message||'Could not start generation.';turn._dirty=true;saveThreads();renderThreads();if(/not enough credits/i.test(turn.error))window.dispatchEvent(new Event('fuse-influencer-credits-low'));else note(turn.error)}
  finally{refreshBalance()}
 }
-window.startFuseDesignChat=async function({request,credits,batch,assets,format,extendLoop,prompt}){
+window.startFuseDesignChat=async function({request,credits,batch,assets,format,extendLoop,prompt,designWorkflow}){
  if(state.busy||!state.historyReady)throw Error('Chat is not ready yet. Please try again.');
  if(!activeChat()?.turns.some(turn=>turn.product==='design-studio')){
   const now=new Date().toISOString();
@@ -744,10 +781,10 @@ window.startFuseDesignChat=async function({request,credits,batch,assets,format,e
   chats.unshift(chat);openChat(chat.id);
  }
  state.busy=true;
- window.dispatchEvent(new Event('fuse-design-chat-enter'));
+ showStudio('Flyer');
  const {prompt:renderPrompt,images,...generationSettings}=request.inputs;
  const turns=Array.from({length:batch},()=>({
-  id:crypto.randomUUID(),product:'design-studio',prompt,modelLabel:'Design Studio',model:request.model,
+  id:crypto.randomUUID(),product:'design-studio',designWorkflow,prompt,modelLabel:'Design Studio',model:request.model,
   kind:'image',assets,designFormat:format,designExtendLoop:extendLoop,generationSettings,
   generationBatch:batch,status:'preparing',started_at:Date.now()
  }));
@@ -783,14 +820,16 @@ window.startFuseRemixChat=async function(request,credits,assets){
  chats.unshift(c);openChat(c.id);}
  const turn={id:crypto.randomUUID(),prompt:request.inputs.prompt,modelLabel:'Scene Remix',model:request.model,kind:'video',assets,status:'preparing',started_at:Date.now()};
  threads.push(turn);saveThreads();renderThreads();
+ showStudio('Remix');
+ $('turn-'+turn.id)?.scrollIntoView({block:'start'});
  try{const job=request.model==='remix-max'
   ? await window.submitFuseRemixMax(request.inputs,credits,turn.id)
   : await Fuse.api('remix-generate',{...request,accepted_credits:credits,client_request_id:turn.id});if(!job.request_id)throw Error('No job reference returned. Check your Library before trying again.');turn.request_id=job.request_id;turn.status='processing';try{const jobs=JSON.parse(localStorage.getItem('fuse_pending_jobs')||'[]');jobs.push({request_id:job.request_id,endpoint:'job-status',mediaType:'video',label:'Scene Remix',model:request.model,started_at:turn.started_at});localStorage.setItem('fuse_pending_jobs',JSON.stringify(jobs))}catch{}}
  catch(error){turn.status='failed';turn.error=error.message||'Could not start Scene Remix.';}
- finally{turn._dirty=true;saveThreads();renderThreads();pollThreads();refreshBalance();document.getElementById('turn-'+turn.id)?.scrollIntoView({block:'start'});}
+ finally{turn._dirty=true;saveThreads();renderThreads();pollThreads();refreshBalance();}
 };
 window.addEventListener('fuse-influencer-generate',event=>{startInfluencerChat(event.detail)});
-window.addEventListener('fuse-influencer-back',newChat);
+
 setInterval(()=>{for(const t of threads.filter(t=>t.status==='processing')){const el=$('turn-'+t.id);const value=estimatedProgress(t);if(el?.querySelector('[data-progress]'))el.querySelector('[data-progress]').textContent=value+'%';if(el?.querySelector('progress'))el.querySelector('progress').value=value}},1000);
 setInterval(()=>{if(!document.hidden)refreshBalance()},60000+Math.floor(Math.random()*15000));window.addEventListener('focus',refreshBalance);refreshBalance();setInterval(pollThreads,10000+Math.floor(Math.random()*5000));document.addEventListener('visibilitychange',()=>{if(!document.hidden){pollThreads();syncChats();refreshBalance()}});
 $('choiceClose').onclick=()=>$('settingChoices').close();$('settingChoices').addEventListener('click',e=>{if(e.target===$('settingChoices'))$('settingChoices').close()});
