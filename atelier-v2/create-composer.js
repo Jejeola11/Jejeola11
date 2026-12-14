@@ -437,7 +437,21 @@ const assetVideoObserver=typeof IntersectionObserver==='function'?new Intersecti
 
 function openAssets(target){if(!target&&!state.autoMode&&state.model?.type==='text-to-image'&&(!state.model.featured||!mediaFields().length)){const edit=familyModes().find(m=>m.type==='image-to-image');if(edit&&state.model!==edit){select(edit,{keepSettings:true});}}state.assetTarget=target||null;const kind=target&&target!=='references'?mediaKind(target):null;$('assetInput').accept=kind?kind+'/*':'*/*';$('assetInput').multiple=!target||target==='references'||props()[target]?.type==='array';assetPage=0;$('assetSheet').showModal();$('assetSheet').scrollTop=0;renderAssets();loadLibraryOnDemand();}
 function renderAssets(){if(!$('assetSheet').open)return;const root=$('assetList');assetVideoObserver?.disconnect();root.replaceChildren();$('assetCount').textContent=state.selected.size+' of '+selectionLimit()+' selected';$('assetsDone').disabled=false;document.querySelectorAll('[data-asset-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.assetTab===state.tab)));
- const upload=document.createElement('button');upload.type='button';upload.className='asset-upload-tile';upload.innerHTML='<span class="asset-upload-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 25a7 7 0 0 1-1-13.9A8.5 8.5 0 0 1 24.4 10 7.5 7.5 0 0 1 24 25H9Z"/><path d="M16 24V14m-4 4 4-4 4 4" fill="none" stroke="#153438" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Upload</span>';upload.onclick=()=>$('assetInput').click();root.append(upload);
+ for(const [label,inputId] of [['Upload Photos','galleryInput'],['Upload Files','assetInput']]){
+  const tile=document.createElement('button');
+  tile.type='button';
+  tile.className='asset-upload-tile';
+  tile.innerHTML='<span class="asset-upload-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 25a7 7 0 0 1-1-13.9A8.5 8.5 0 0 1 24.4 10 7.5 7.5 0 0 1 24 25H9Z"/><path d="M16 24V14m-4 4 4-4 4 4" fill="none" stroke="#153438" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+  const caption=document.createElement('span');
+  caption.textContent=label;
+  tile.append(caption);
+  tile.onclick=()=>{
+   const input=$(inputId);
+   input.multiple=$('assetInput').multiple;
+   input.click();
+  };
+  root.append(tile);
+ }
  const tabs={uploads:'Uploads',images:'Images',videos:'Videos',files:'Files',audios:'Audios'},kinds={images:'image',videos:'video',files:'file',audios:'audio'};
  for(const button of document.querySelectorAll('[data-asset-tab]')){const tab=button.dataset.assetTab;const count=state.assets.filter(a=>tab==='uploads'?a.group==='uploads':a.kind===kinds[tab]).length;button.textContent=tabs[tab]+' '+count;}
  const rows=state.assets.filter(a=>state.tab==='uploads'?a.group==='uploads':a.kind===kinds[state.tab]).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -894,7 +908,7 @@ $('assetSheet').addEventListener('close',()=>{
  assetVideoObserver?.disconnect();
  $('assetList').replaceChildren();
 });
-$('assetInput').onchange=async event=>{
+$('galleryInput').onchange=$('assetInput').onchange=async event=>{
  const files=[...event.target.files];
  event.target.value='';
  const assets=[];
