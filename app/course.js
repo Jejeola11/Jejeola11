@@ -135,7 +135,7 @@ window.FUSE_COURSE = {
       {
        "key": "flyer-3_2",
        "n": "3.2",
-       "title": "Uploading References & Writing the Brief",
+       "title": "Create A Birthday Flyer With Design Studio",
        "notes": "<span class='vault-tag'>🖥 Screen</span><h4>What This Lesson Covers</h4><p>Now you take everything you saved from your Pinterest research and bring it into Design Studio. Open <b class='vault-hl'>Add References</b> and upload your actual product photo first — that's your real subject, not a mood reference.</p><p>Then upload your saved references and <b class='vault-hl'>tag each one by exactly what it's there for</b> — hero structure, headline structure, features, background — and remove any reference slot you're not actually using so it doesn't confuse the generation.</p><p>Next, describe what you want in the brief: <b class='vault-hl'>aspect ratio, the product, the color direction, and the format</b> (e.g. a product showcase). Fuse Studio's assistant responds with a full breakdown — purpose and audience, the color palette, and the composition, including exactly which of your tagged references it's pulling each decision from.</p><p><b class='vault-hl'>Read through everything it gives you before moving on</b> — if something's off (a color that doesn't match what you want, a background it misread), correct it in your next message rather than approving blindly. Once it's right, it writes the actual generation prompt for you.</p><div class='vault-action'><b>Action step:</b> Upload one real brief's references, tag every one correctly, and read the assistant's full response before approving — don't just skim and hit generate.</div>"
       },
       {
