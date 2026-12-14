@@ -14,7 +14,7 @@ exports.handler=async event=>{
    return {
    id:m.model_id,name:m.name,type:m.type,description:m.description,provider:m.provider||'wavespeed',schema,
    ...(wave.isFeatured(m.model_id)?{featured:true}:{}),
-   ...([hf.HAPPY_WAN,'alibaba/happy-wan/image-to-video'].includes(m.model_id)?{resolutionCredits:hf.happyPrices()}:{}),
+   ...([hf.HAPPY_WAN,'alibaba/happy-wan/image-to-video','alibaba/happy-wan/reference-to-video'].includes(m.model_id)?{resolutionCredits:hf.happyPrices()}:{}),
    ...(imageCredits?{imageCredits}:{}),
    ...(m.model_id.startsWith(hf.MAGI_PREFIX)?{durationCredits:Object.fromEntries(Array.from({length:27},(_,i)=>[i+4,hf.magiCredits(i+4)]))}:{})
   };})});
