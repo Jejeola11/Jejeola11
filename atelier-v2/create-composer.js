@@ -31,10 +31,19 @@ function modelIcon(m){const provider=m.id.split('/')[0];return provider==='opena
 function renderModels(){const q=$('modelSearch').value.toLowerCase().trim(),root=$('modelOptions');root.replaceChildren();const list=families().filter(f=>(familyName(f.model)+' '+f.rows.map(m=>m.id+' '+m.id.split('/').at(-1).replaceAll('-',' ')+' '+modeName(m)+' '+m.description).join(' ')).toLowerCase().includes(q));
  if(state.category){const back=document.createElement('button');back.type='button';back.className='model-back';back.textContent='‹ All models';back.onclick=()=>{state.category=null;renderModels()};root.append(back);}
  if(!q&&!state.category){const auto=document.createElement('button');auto.type='button';auto.className='sheet-option';auto.innerHTML='<span class="sheet-symbol">✦</span><span class="model-row-copy"><strong>Auto mode</strong><small>Automatically picks an image or video model</small></span>';auto.onclick=()=>{state.autoMode=true;resolveAutoModel();$('modelLabel').textContent='Auto mode';$('modelSheet').close();renderSettings();refreshQuote()};root.append(auto);}
- const featured={Image:['gpt-image-2.6-sunburst','gpt-image-2.6-flare','nano-banana-3','nano-banana-2.1','gpt-image-2.5-sunburst','nano-banana-pro','seedream-v5.0-pro','qwen-image-3.0-pro'],Video:['seedance-2.5','happy-wan','seedance-2.5-flash','wan-3.0-prime','seedance-2.0','wan-3.0','kling-v4.0','minimax-h3','gemini-omni-1.1-flash']};
+ const featured={Image:['gpt-image-2.6-sunburst','gpt-image-2.6-flare','nano-banana-3','nano-banana-2.1','gpt-image-2.5-sunburst','nano-banana-pro','seedream-v5.0-pro','qwen-image-3.0-pro'],Video:['magi-2','happy-wan','seedance-2.5','seedance-2.5-flash','wan-3.0-prime','seedance-2.0','wan-3.0','kling-v4.0','minimax-h3','gemini-omni-1.1-flash']};
  for(const group of state.category?[state.category]:['Image','Video']){const matches=list.filter(f=>(isVideo(f.model)?'Video':'Image')===group);if(!matches.length)continue;
  const title=document.createElement('button');title.type='button';title.className='model-category';title.innerHTML='<span>'+(group==='Image'?'▧':'▣')+' '+group+'</span><span>'+(state.category?matches.length:'›')+'</span>';title.setAttribute('aria-label','Show all '+group.toLowerCase()+' models');title.onclick=()=>{state.category=group;renderModels();$('modelSheet').scrollTop=0;};root.append(title);
+ const videoRank=family=>{
+  const id=family.model.id.toLowerCase();
+  if(id.includes('/magi-2/'))return 0;
+  if(id.includes('/happy-wan/'))return 1;
+  if(id.includes('seedance'))return 2;
+  if(id.includes('kling'))return 3;
+  return 4;
+ };
  const shown=q||state.category?matches:featured[group].map(key=>matches.find(f=>f.model.id.split('/')[1]===key)).filter(Boolean);
+ if(group==='Video')shown.sort((a,b)=>videoRank(a)-videoRank(b));
  for(const f of shown.length?shown:matches.slice(0,5)){const match=q&&f.rows.find(m=>[modeName(m),m.id.split('/').at(-1).replaceAll('-',' ')].some(name=>name.toLowerCase().includes(q)));const m=match||f.model,b=document.createElement('button');b.type='button';b.className='sheet-option model-family';const on=state.model&&(match?state.model.id===m.id:familyKey(state.model)===familyKey(m));b.setAttribute('aria-selected',String(!!on));const sub=m.provider==='higgsfield'?(m.id.includes('2.5')?'Text, image, references, edit and extend':'Text, image and references'):(m.description||'Generate with '+familyName(m));b.innerHTML='<span class="sheet-symbol">'+esc(modelIcon(m))+'</span><span class="model-row-copy"><strong>'+esc(familyName(m)+(match?' · '+modeName(m):''))+'</strong><small>'+esc(sub)+'</small></span>'+(on?'<span class="model-selected">✓</span>':'');b.onclick=()=>select(on?state.model:m,{openSettings:true});root.append(b);}}
  if(!list.length){const empty=document.createElement('p');empty.className='settings-help';empty.textContent='No models found.';root.append(empty);}
 }
