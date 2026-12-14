@@ -6,6 +6,7 @@ const MODULES=[
   {key:'influencer-character-foundation',title:'CHARACTER FOUNDATION'},
   {key:'influencer-m1',title:'CHARACTER FOUNDATION 2.0'},
   {key:'influencer-consistent-virtual-shoots',title:'CREATE CONSISTENT VIRTUAL SHOOTS'},
+  {key:'influencer-first-ai-short-drama',title:'CREATE MOVIE SHOT & YOUR FIRST AI SHORT DRAMA'},
   {key:'influencer-m2',title:'SPOT IT. REMIX IT.'}
 ];
 
