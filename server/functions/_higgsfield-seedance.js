@@ -53,7 +53,27 @@ function magiModels(){
    api_schema:{api_schemas:[{type:'model_run',request_schema:{type:'object',additionalProperties:false,properties,required}}]}};
  });
 }
-function find(id){if(id?.startsWith(MAGI_PREFIX))return magiModels().find(model=>model.model_id===id);if(Object.hasOwn(remixRates,id))return {model_id:id};return models().find(m=>m.model_id===id);}
+// https://open.higgsfield.ai/models/alibaba/happy-wan/text-to-video/api-reference
+const HAPPY_WAN='alibaba/happy-wan/text-to-video';
+const happyCents={'480p':5,'720p':10,'1080p':20};
+const happyUsd=(resolution,seconds)=>happyCents[resolution]*seconds/100;
+function happyWan(){
+ const properties={
+  prompt:{type:'string',minLength:1,maxLength:25000,pattern:'\\S'},
+  duration:{type:'integer',minimum:2,maximum:45,default:5},
+  resolution:{type:'string',enum:Object.keys(happyCents),default:'1080p'},
+  aspect_ratio:{type:'string',enum:['auto',...ratios],default:'auto'},
+  generate_audio:{type:'boolean',default:true}
+ };
+ const request_schema={type:'object',properties,required:['prompt'],additionalProperties:false};
+ return {model_id:HAPPY_WAN,name:'Happy Wan',type:'text-to-video',description:'Create a 2–45 second video from text with optional audio.',provider:'higgsfield',api_schema:{api_schemas:[{type:'model_run',request_schema}]}};
+}
+function happyPrices(){
+ return Object.fromEntries(Object.keys(happyCents).map(res=>[res,Object.fromEntries(
+  Array.from({length:44},(_,i)=>[i+2,safeCreditsFor(happyUsd(res,i+2))])
+ )]));
+}
+function find(id){if(id===HAPPY_WAN)return happyWan();if(id?.startsWith(MAGI_PREFIX))return magiModels().find(model=>model.model_id===id);if(Object.hasOwn(remixRates,id))return {model_id:id};return models().find(m=>m.model_id===id);}
 function headers(){if(!key())throw Error('Seedance is not configured. Please contact Fuse support.');return {Authorization:'Key '+key(),'Content-Type':'application/json'};}
 function safeError(status){if(status===401||status===403)return 'The Seedance provider connection needs attention. Please contact Fuse support.';if(status===402)return 'Seedance is temporarily unavailable because the provider balance needs funding. Your Fuse credits will be returned.';if(status===429)return 'Seedance is busy. Please try again shortly.';return 'Seedance could not accept these settings or reference assets. Your Fuse credits will be returned.';}
 function ownAsset(url,userId){let u,root;try{u=new URL(url);root=new URL(process.env.SUPABASE_URL)}catch{throw Error('Upload your reference assets to Fuse first.');}if(u.protocol!=='https:'||u.origin!==root.origin||!u.pathname.startsWith('/storage/v1/object/public/avatars/'+userId+'/')||u.username||u.password)throw Error('Use reference assets uploaded to your Fuse account.');return u.href;}
@@ -86,7 +106,11 @@ async function quote(m,raw,{validate=true,userId}={}){
  for(const [a,b] of [['image','image_url'],['last_image','end_image_url'],['reference_images','image_urls'],['reference_videos','video_urls'],['reference_audios','audio_urls'],['video','video_url']]){if(a in input){if(input[b]===undefined)input[b]=input[a];delete input[a];}}
  if(input.prompt==='')delete input.prompt;
  if(m.model_id.startsWith(MAGI_PREFIX))delete input.seed;
- const spec=validate?schema:{...schema,required:[]};const ajv=new Ajv({strict:false,allErrors:true,useDefaults:true,validateFormats:false});if(!ajv.validate(spec,input))throw Error('Check Seedance settings: '+ajv.errorsText(ajv.errors));
+ const spec=validate?schema:{...schema,required:[]};const ajv=new Ajv({strict:false,allErrors:true,useDefaults:true,validateFormats:false});if(!ajv.validate(spec,input))throw Error((m.model_id===HAPPY_WAN?'Check Happy Wan settings: ':'Check Seedance settings: ')+ajv.errorsText(ajv.errors));
+ if(m.model_id===HAPPY_WAN){
+  const usd=happyUsd(input.resolution,input.duration);
+  return {inputs:{...input,mode:'t2v'},credits:safeCreditsFor(usd),provider_usd:usd,pricing_source:'higgsfield-happy-wan',pricing_version:'happy-wan-v1'};
+ }
  const op=m.model_id.split('/').pop(),videoUrls=[...(input.video_url?[input.video_url]:[]),...(input.video_urls||[])];
  const imageUrls=[...(input.image_url?[input.image_url]:[]),...(input.end_image_url?[input.end_image_url]:[]),...(input.image_urls||[])];
  const audioUrls=input.audio_urls||[];
@@ -178,5 +202,5 @@ async function pollMagi(id){
  if(['failed','canceled','cancelled','timeout','deleted'].includes(data?.status))return {status:'failed',error:'Your video could not be completed. Please try again shortly.'};
  return {status:'processing'};
 }
-module.exports={waveKey,submitMagi,pollMagi,magiCredits,models,magiModels,MAGI_PREFIX,find,quote,submit,poll,key,inspect};
+module.exports={HAPPY_WAN,happyWan,happyPrices,waveKey,submitMagi,pollMagi,magiCredits,models,magiModels,MAGI_PREFIX,find,quote,submit,poll,key,inspect};
 

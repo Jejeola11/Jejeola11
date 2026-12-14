@@ -31,7 +31,7 @@ function modelIcon(m){const provider=m.id.split('/')[0];return provider==='opena
 function renderModels(){const q=$('modelSearch').value.toLowerCase().trim(),root=$('modelOptions');root.replaceChildren();const list=families().filter(f=>(familyName(f.model)+' '+f.rows.map(m=>m.id+' '+m.id.split('/').at(-1).replaceAll('-',' ')+' '+modeName(m)+' '+m.description).join(' ')).toLowerCase().includes(q));
  if(state.category){const back=document.createElement('button');back.type='button';back.className='model-back';back.textContent='‹ All models';back.onclick=()=>{state.category=null;renderModels()};root.append(back);}
  if(!q&&!state.category){const auto=document.createElement('button');auto.type='button';auto.className='sheet-option';auto.innerHTML='<span class="sheet-symbol">✦</span><span class="model-row-copy"><strong>Auto mode</strong><small>Automatically picks an image or video model</small></span>';auto.onclick=()=>{state.autoMode=true;resolveAutoModel();$('modelLabel').textContent='Auto mode';$('modelSheet').close();renderSettings();refreshQuote()};root.append(auto);}
- const featured={Image:['gpt-image-2.6-sunburst','gpt-image-2.6-flare','nano-banana-3','nano-banana-2.1','gpt-image-2.5-sunburst','nano-banana-pro','seedream-v5.0-pro','qwen-image-3.0-pro'],Video:['seedance-2.5','seedance-2.5-flash','wan-3.0-prime','seedance-2.0','wan-3.0','kling-v4.0','minimax-h3','gemini-omni-1.1-flash']};
+ const featured={Image:['gpt-image-2.6-sunburst','gpt-image-2.6-flare','nano-banana-3','nano-banana-2.1','gpt-image-2.5-sunburst','nano-banana-pro','seedream-v5.0-pro','qwen-image-3.0-pro'],Video:['seedance-2.5','happy-wan','seedance-2.5-flash','wan-3.0-prime','seedance-2.0','wan-3.0','kling-v4.0','minimax-h3','gemini-omni-1.1-flash']};
  for(const group of state.category?[state.category]:['Image','Video']){const matches=list.filter(f=>(isVideo(f.model)?'Video':'Image')===group);if(!matches.length)continue;
  const title=document.createElement('button');title.type='button';title.className='model-category';title.innerHTML='<span>'+(group==='Image'?'▧':'▣')+' '+group+'</span><span>'+(state.category?matches.length:'›')+'</span>';title.setAttribute('aria-label','Show all '+group.toLowerCase()+' models');title.onclick=()=>{state.category=group;renderModels();$('modelSheet').scrollTop=0;};root.append(title);
  const shown=q||state.category?matches:featured[group].map(key=>matches.find(f=>f.model.id.split('/')[1]===key)).filter(Boolean);
@@ -238,7 +238,7 @@ function renderImageSettings(root){
 }
 function appendImageSetting(root,key,spec){
  const row=document.createElement('label');row.className='setting-row image-setting-row';
- const title=document.createElement('span');title.textContent=settingNames[key]||key.replaceAll('_',' ');
+ const title=document.createElement('span');title.textContent=settingTitle(key);
  const input=document.createElement('input');input.dataset.setting=key;
  if(spec.type==='boolean'){input.type='checkbox';input.className='setting-toggle';input.checked=state.settings[key]===true;}
  else{input.type='range';input.min=spec.minimum;input.max=spec.maximum;input.step=spec.type==='integer'?'1':'any';input.value=state.settings[key]??spec.default??spec.minimum;input.className='featured-setting-range';}
@@ -248,9 +248,16 @@ function appendImageSetting(root,key,spec){
  row.append(title,input,value);root.append(row);
 }
 const settingNames={num_layers:'Layers',frame_count:'GIF frames',frame_duration_ms:'Milliseconds per GIF frame',enable_image_search:'Image search',aspect_ratio:'Aspect ratio',resolution:'Quality',duration:'Duration',generate_audio:'Sound',num_images:'Batch size',num_outputs:'Batch size',batch_size:'Batch size'};
+function settingTitle(key){
+ if(state.model?.id==='alibaba/happy-wan/text-to-video'){
+  if(key==='resolution')return 'Resolution';
+  if(key==='generate_audio')return 'Generate Audio';
+ }
+ return settingNames[key]||key.replaceAll('_',' ');
+}
 const settingIcons={aspect_ratio:settingsArtwork.aspect,resolution:settingsArtwork.quality,duration:settingsArtwork.duration,generate_audio:settingsArtwork.sound,num_images:settingsArtwork.batch,num_outputs:settingsArtwork.batch,batch_size:settingsArtwork.batch,__batch:settingsArtwork.batch,bitrate_mode:settingsArtwork.bitrate,bitrate:settingsArtwork.bitrate,output_format:settingsArtwork.format};
 function pickSetting(key,p){
- const root=$('choiceOptions');root.replaceChildren();$('choiceTitle').textContent=settingNames[key]||key.replaceAll('_',' ');
+ const root=$('choiceOptions');root.replaceChildren();$('choiceTitle').textContent=settingTitle(key);
  const values=key==='aspect_ratio'?[...new Set(['auto','16:9','9:16','4:3','3:4','1:1','21:9',...(p.enum||[])])]:p.enum;
  for(const v of values){const b=document.createElement('button');b.type='button';b.className='ratio-option';const supported=p.enum?.includes(v);b.disabled=!supported;b.setAttribute('aria-pressed',String(String(state.settings[key]??'auto')===String(v)));b.innerHTML='<span>'+esc(v==='auto'?'Auto':v)+'</span><i aria-hidden="true"></i>';if(!supported)b.title='Not supported by this model';b.onclick=()=>{if(v==='auto'&&!p.enum?.includes(v))delete state.settings[key];else state.settings[key]=v;$('settingChoices').close();renderSettings();refreshQuote()};root.append(b)}$('settingChoices').showModal();
 }
@@ -259,13 +266,13 @@ function renderSettings(){const root=$('modelSettings');root.replaceChildren();i
  const entries=Object.entries(props()).filter(([key,p])=>key!=='prompt'&&!isMedia(key,p)&&!['enable_base64_output','enable_sync_mode','enable_web_search'].includes(key));
  const order=['aspect_ratio','duration','resolution','bitrate_mode','generate_audio','num_images','num_outputs','batch_size'];entries.sort((a,b)=>(order.includes(a[0])?order.indexOf(a[0]):99)-(order.includes(b[0])?order.indexOf(b[0]):99));
  if(!entries.some(([k])=>['num_images','num_outputs','batch_size'].includes(k)))entries.push(['__batch',{type:'integer',default:1}]);
- for(const [key,p] of entries){const row=document.createElement('label');row.className='setting-row';const title=document.createElement('span');title.className='setting-title';title.innerHTML='<i aria-hidden="true">'+(settingIcons[key]||settingsArtwork.format)+'</i><strong>'+esc(key==='__batch'?'Batch size':settingNames[key]||key.replaceAll('_',' '))+'</strong>';row.append(title);let el;
+ for(const [key,p] of entries){const row=document.createElement('label');row.className='setting-row';const title=document.createElement('span');title.className='setting-title';title.innerHTML='<i aria-hidden="true">'+(settingIcons[key]||settingsArtwork.format)+'</i><strong>'+esc(key==='__batch'?'Batch size':settingTitle(key))+'</strong>';row.append(title);let el;
  if(key==='__batch'){el=document.createElement('span');el.className='setting-single';el.textContent=state.model.type.includes('video')?'1 video':'1 image';}
  else if(p.enum){el=document.createElement('button');el.type='button';el.className='setting-choice';el.innerHTML='<span>'+esc(state.settings[key]??'Auto')+'</span><i aria-hidden="true">⌄</i>';el.onclick=()=>pickSetting(key,p);}
  else if(p.type==='boolean'){el=document.createElement('input');el.type='checkbox';el.className='setting-toggle';el.setAttribute('role','switch');el.checked=state.settings[key]===true;}
  else if(['integer','number'].includes(p.type)&&p.minimum!==undefined&&p.maximum!==undefined){const wrap=document.createElement('span');wrap.className='setting-range';el=document.createElement('input');el.type='range';el.min=p.minimum;el.max=p.maximum;el.step=p.type==='integer'?1:.1;el.value=state.settings[key]??p.default??p.minimum;const output=document.createElement('output');const update=()=>{output.textContent=el.value+(key==='duration'?'s':'');el.setAttribute('aria-valuetext',el.value+(key==='duration'?' seconds':''));wrap.style.setProperty('--position',((Number(el.value)-Number(el.min))/(Number(el.max)-Number(el.min))*100)+'%')};update();el.addEventListener('input',update);wrap.append(output,el);row.append(wrap);}
  else{el=document.createElement(p.type==='object'||p.type==='array'?'textarea':'input');if(el.tagName==='INPUT')el.type=['integer','number'].includes(p.type)?'number':'text';el.value=typeof state.settings[key]==='object'?JSON.stringify(state.settings[key]):state.settings[key]??'';el.className='setting-text';if(p.minimum!==undefined)el.min=p.minimum;if(p.maximum!==undefined)el.max=p.maximum;}
- if(key!=='__batch'){el.dataset.setting=key;el.setAttribute('aria-label',settingNames[key]||key.replaceAll('_',' '));if(!p.enum)el.addEventListener('input',()=>{try{state.settings[key]=p.type==='boolean'?el.checked:['integer','number'].includes(p.type)?Number(el.value):['object','array'].includes(p.type)?JSON.parse(el.value||'null'):el.value;refreshQuote()}catch{state.quote=null;$('createSend').disabled=true;note('Check the value for '+key.replaceAll('_',' '));}})}if(!el.parentElement)row.append(el);root.append(row);
+ if(key!=='__batch'){el.dataset.setting=key;el.setAttribute('aria-label',settingTitle(key));if(!p.enum)el.addEventListener('input',()=>{try{state.settings[key]=p.type==='boolean'?el.checked:['integer','number'].includes(p.type)?Number(el.value):['object','array'].includes(p.type)?JSON.parse(el.value||'null'):el.value;refreshQuote()}catch{state.quote=null;$('createSend').disabled=true;note('Check the value for '+key.replaceAll('_',' '));}})}if(!el.parentElement)row.append(el);root.append(row);
  }
 }
 function moviePrompt(prompt){
@@ -334,6 +341,10 @@ function requestQuote(model,input,session){
  quoteRequests.set(key,entry);
  return entry.promise;
 }
+function durationQuote(seconds){
+ const resolution=state.settings.resolution??props().resolution?.default;
+ return state.model?.resolutionCredits?.[resolution]?.[seconds]??state.model?.durationCredits?.[seconds];
+}
 function refreshQuote(){resolveAutoModel();clearTimeout(quoteTimer);state.quote=null;state.unitQuote=null;state.quoteHint='';const version=++state.quoteVersion;
  $('createSend').textContent='Generate';
  $('createSend').removeAttribute('aria-label');
@@ -342,7 +353,7 @@ function refreshQuote(){resolveAutoModel();clearTimeout(quoteTimer);state.quote=
  renderCreditNotice();
  showReferenceStatus();
  if(!state.model)return;
- const durationPrice=state.model.durationCredits?.[Number(state.settings.duration??props().duration?.default)];
+ const durationPrice=durationQuote(Number(state.settings.duration??props().duration?.default));
  if(Number.isSafeInteger(durationPrice)){applyQuote(durationPrice);return;}
  const input=inputs();
  const missing=state.model.featured&&(schema().required||[]).find(key=>isMedia(key,props()[key]||{})&&!input[key]);
@@ -836,7 +847,7 @@ $('choiceClose').onclick=()=>$('settingChoices').close();$('settingChoices').add
 document.querySelectorAll('[data-close-sheet]').forEach(b=>b.onclick=()=>b.closest('dialog').close());document.querySelectorAll('.create-sheet').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
 let fullCatalogue;
 function loadFullCatalogue(){
- if(!fullCatalogue)fullCatalogue=fetch('/api/wavespeed-catalogue?v=instant-image-credits-20261211').then(async response=>{
+ if(!fullCatalogue)fullCatalogue=fetch('/api/wavespeed-catalogue?v=happy-wan-20261214').then(async response=>{
   const data=await response.json();
   if(!response.ok||!Array.isArray(data.models))throw Error('More creation options could not load.');
   const existing=new Set(state.models.map(model=>model.id));
@@ -895,11 +906,11 @@ $('assetInput').onchange=async event=>{
 $('createSend').onclick=generate;
 $('createPrompt').addEventListener('input',()=>{
  const duration=Number(state.settings.duration??props().duration?.default);
- const fixedPrice=state.model?.durationCredits?.[duration];
+ const fixedPrice=durationQuote(duration);
  if(!state.autoMode&&Number.isSafeInteger(fixedPrice)&&state.unitQuote===fixedPrice&&Number.isFinite(state.quote))return;
  refreshQuote();
 });
-(async()=>{try{const response=await fetch('/api/wavespeed-catalogue?v=instant-image-credits-20261211&view=starter');const data=await response.json();if(!response.ok)throw Error(data.error);state.models=data.models;state.models.sort((a,b)=>{const rank=m=>m.provider==='higgsfield'?(m.id==='bytedance/seedance-2.5/text-to-video'?-2:-1):m.id==='bytedance/seedance-2.0-mini/image-to-video-turbo'?0:m.id==='bytedance/seedance-2.0-mini/text-to-video-turbo'?1:m.id==='google/nano-banana-2.1/text-to-image'?2:10;return rank(a)-rank(b)});state.autoMode=true;resolveAutoModel();renderSettings();renderMediaPanel();refreshQuote();if(state.pendingTool){const tool=state.pendingTool;state.pendingTool=null;activateTool(tool);}await restoreThreads();const linkedId=new URLSearchParams(location.search).get('model');if(linkedId){if(!state.models.some(m=>m.id===linkedId))await loadFullCatalogue().catch(()=>{});const linked=state.models.find(m=>m.id===linkedId);if(linked){state.toolScope=isVideo(linked)?'Video':'Image';select(linked,{openSettings:true});}}await FuseExplore.registerDraft('composer',{
+(async()=>{try{const response=await fetch('/api/wavespeed-catalogue?v=happy-wan-20261214&view=starter');const data=await response.json();if(!response.ok)throw Error(data.error);state.models=data.models;state.models.sort((a,b)=>{const rank=m=>m.provider==='higgsfield'?(m.id==='bytedance/seedance-2.5/text-to-video'?-2:-1):m.id==='bytedance/seedance-2.0-mini/image-to-video-turbo'?0:m.id==='bytedance/seedance-2.0-mini/text-to-video-turbo'?1:m.id==='google/nano-banana-2.1/text-to-image'?2:10;return rank(a)-rank(b)});state.autoMode=true;resolveAutoModel();renderSettings();renderMediaPanel();refreshQuote();if(state.pendingTool){const tool=state.pendingTool;state.pendingTool=null;activateTool(tool);}await restoreThreads();const linkedId=new URLSearchParams(location.search).get('model');if(linkedId){if(!state.models.some(m=>m.id===linkedId))await loadFullCatalogue().catch(()=>{});const linked=state.models.find(m=>m.id===linkedId);if(linked){state.toolScope=isVideo(linked)?'Video':'Image';select(linked,{openSettings:true});}}await FuseExplore.registerDraft('composer',{
  capture:()=>({prompt:$('createPrompt').value,model:state.model?.id,settings:state.settings,autoMode:state.autoMode,toolScope:state.toolScope,batchSize:state.batchSize,assets:state.assets.filter(a=>state.selected.has(a.id)).map(a=>({id:a.id,name:a.name,kind:a.kind,group:a.group,createdAt:a.createdAt,url:a.url,file:a.file})),selected:[...state.selected],assetBindings:state.assetBindings}),
  restore:async saved=>{if(saved.model&&!state.models.some(model=>model.id===saved.model))await loadFullCatalogue().catch(()=>{});state.toolScope=['Image','Video'].includes(saved.toolScope)?saved.toolScope:null;const model=state.models.find(m=>m.id===saved.model);if(model)select(model);$('createPrompt').value=saved.prompt||'';state.settings={...state.settings,...saved.settings};state.autoMode=saved.autoMode!==false;state.batchSize=saved.batchSize||1;state.assets=(saved.assets||[]).filter(a=>a.url||a.file).map(a=>({...a,preview:a.file?URL.createObjectURL(a.file):a.url}));state.selected=new Set(saved.selected||[]);state.assetBindings=saved.assetBindings||{};renderSettings();renderAssets();renderChips();renderMediaPanel();refreshQuote();note('Your draft is restored. Review the credit quote and tap Generate when ready.');}
 });if(threads.length){requestAnimationFrame(()=>requestAnimationFrame(()=>{const field=$('createPrompt');if(document.activeElement!==field&&!window.scrollY){if(field.value)$('createPromptSlot').scrollIntoView({block:'start'});else document.querySelector('.create-composer')?.scrollIntoView({block:'end'});}}));}}catch(e){note(e.message)}})();
