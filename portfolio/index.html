@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Director Ria — AI Video Creator & Creative Director</title><meta name="description" content="AI UGC for women’s fashion and beauty brands, plus founder presenter videos. Script, AI production and editing from $100."><link rel="canonical" href="https://fuseatelier.com/portfolio"><meta property="og:title" content="Director Ria — Work with me"><meta property="og:description" content="Your products. Your story. Your next campaign."><meta property="og:image" content="https://fuseatelier.com/portfolio/media/ria-edited.jpg"><link rel="stylesheet" href="/portfolio/style.css?v=rail-v15"><script defer src="/portfolio/page.js?v=fast-reels-1"></script><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Director Ria — AI Video Creator & Creative Director</title><meta name="description" content="AI UGC for women’s fashion and beauty brands, plus founder presenter videos. Script, AI production and editing from $100."><link rel="canonical" href="https://fuseatelier.com/portfolio"><meta property="og:title" content="Director Ria — Work with me"><meta property="og:description" content="Your products. Your story. Your next campaign."><meta property="og:image" content="https://fuseatelier.com/portfolio/media/ria-edited.jpg"><link rel="stylesheet" href="/portfolio/style.css?v=rail-v15"><script defer src="/portfolio/page.js?v=selected-works-player"></script><style>
 .ria-portrait-hero{--hero-chrome:linear-gradient(110deg,#ffe66a,#dcff63 48%,#f4ffe7);position:relative;isolation:isolate;container-type:inline-size;width:min(calc(100% - 40px),480px);aspect-ratio:9/16;margin:12px auto 26px;border:1px solid transparent;border-radius:22px;overflow:hidden;background:linear-gradient(#07191b,#07191b) padding-box,var(--hero-chrome) border-box}
 .ria-portrait-hero::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(180deg,#0006,transparent 28%,transparent 38%,#02090aa0 69%,#02090ad9)}
 #hero-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
@@ -92,6 +92,21 @@ footer.ria-footer{display:block;background:linear-gradient(135deg,#041115,#0b292
 .ria-footer-inner p{margin:.3rem 0 0;color:#d9e5e3}
 .ria-footer-inner nav,.ria-footer-contact{display:flex;flex-wrap:wrap;gap:.65rem 1.15rem}
 .ria-footer-inner small{color:#b9cecc;border-top:1px solid #365358;padding-top:.85rem}
+</style><style>
+.ria-selected #work-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:760px;margin-inline:auto;overflow:visible;padding:0}
+.ria-selected #work-grid>.work-card{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;overflow:hidden;border:1px solid #527071;border-radius:18px;background:#0b2528}
+.work-preview{display:block;width:100%;height:100%;padding:0;border:0;background:#0b2528;color:#fff;text-align:left;cursor:pointer}
+.work-preview:focus-visible{outline:3px solid #dfff4e;outline-offset:-5px}
+.work-preview img,.work-shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.work-shade{background:linear-gradient(0deg,#001012eb,transparent 58%)}
+.work-play{position:absolute;left:50%;top:46%;translate:-50% -50%;display:grid;place-items:center;width:clamp(42px,13vw,64px);aspect-ratio:1;border-radius:50%;background:var(--chrome);color:#001012}
+.work-play svg{width:38%;height:38%}
+.work-label{position:absolute;bottom:8%;left:5%;right:5%;font-size:clamp(15px,4vw,27px);font-weight:750}
+#work-player{position:fixed;inset:0;margin:auto;width:min(92vw,820px);max-width:92vw;max-height:88dvh;padding:0;border:1px solid #527071;border-radius:20px;background:#001012;color:white;overflow:hidden}
+#work-player::backdrop{background:#001012cc}
+#work-player video{display:block;width:100%;height:auto;max-height:86dvh;object-fit:contain;background:#001012}
+#work-player button{position:absolute;z-index:1;right:10px;top:10px;border:0;padding:9px 16px;border-radius:999px;background:var(--chrome);color:#001012;font:inherit;font-weight:700;cursor:pointer}
+html:has(#work-player[open]){overflow:hidden}
 </style><script defer src="/portfolio/proposal.js?v=clothing-1"></script><link rel="preconnect" href="https://pub-f4b13b406b604465ab1a6cbf282141ad.r2.dev">
 </head><body>
 
@@ -101,7 +116,7 @@ footer.ria-footer{display:block;background:linear-gradient(135deg,#041115,#0b292
   <div class="ria-hero-message">
     <p class="ria-hero-role">Expert AI Creative Director</p>
     <h1 id="ria-hero-title"><span>AI Campaign Videos for</span><span>Modest Fashion Brands</span></h1>
-    <a class="ria-hero-cta" href="mailto:maryamjejeola002@gmail.com?subject=Modest%20fashion%20project">Start a Project</a>
+    <a class="ria-hero-cta" href="mailto:maryamjejeola002@gmail.com?subject=Modest%20fashion%20project">Hire Me!</a>
   </div>
 </section>
 <section class="wrap ria-offer" aria-labelledby="ria-offer-title"><article>
@@ -109,50 +124,10 @@ footer.ria-footer{display:block;background:linear-gradient(135deg,#041115,#0b292
 <p>I turn your product photos into campaign videos that capture fabric, movement, and styling. Ready for your next drop.</p>
 </article><span class="ria-offer-mark" aria-hidden="true"><span>RIA</span></span></section>
 <section class="wrap section ria-selected" id="work" aria-labelledby="ria-work-title">
-<h2 id="ria-work-title" class="portfolio-chrome">Explore My Best Works <span class="portfolio-pointer">👇&#xFE0E;</span></h2>
+<h2 id="ria-work-title" class="portfolio-chrome">Explore my selected works</h2>
 <div class="work-grid" id="work-grid"></div>
+<dialog id="work-player" aria-label="Portfolio video"><form method="dialog"><button autofocus>Close</button></form><video controls playsinline preload="none"></video></dialog>
 <p class="ria-work-note">AI-generated concept samples for dress campaigns, outfit showcases, and collection launches.</p>
-</section>
-<section class="wrap section fashion-offers" id="campaign-packages" aria-labelledby="campaign-title">
-  <header class="fashion-banner">
-    <h2 id="campaign-title"><span>Take Your Collection</span><em>From Lookbook to Motion</em></h2>
-    <p>AI campaign videos for modest fashion</p>
-  </header>
-  <div class="fashion-grid">
-    <article class="fashion-package">
-      <h3>Signature Reel</h3>
-      <p class="fashion-rate">$200</p><p class="fashion-local">₦250,000</p>
-      <div class="fashion-divider" aria-hidden="true"></div>
-      <p class="fashion-fit">For one standout look</p>
-      <ul><li>One 15–25 sec video</li><li>One product or outfit</li><li>Two to three scenes</li><li>One edit revision</li></ul>
-      <a href="mailto:maryamjejeola002@gmail.com?subject=Quote%20request%3A%20Signature%20Reel&amp;body=Hi%20Ria%2C%0D%0A%0D%0AI%E2%80%99m%20interested%20in%20your%20Signature%20Reel%20package%20for%20a%20modest%20fashion%20campaign.%20Could%20you%20share%20your%20availability%2C%20what%20you%E2%80%99ll%20need%20from%20our%20team%2C%20and%20the%20next%20steps%20for%20confirming%20a%20quote%3F%0D%0A%0D%0AThank%20you!" aria-label="Get a quote for Signature Reel">Get a Quote</a>
-    </article>
-<article class="fashion-package">
-      <h3>Collection Launch</h3>
-      <p class="fashion-rate">$550</p><p class="fashion-local">₦650,000</p>
-      <div class="fashion-divider" aria-hidden="true"></div>
-      <p class="fashion-fit">For your next drop</p>
-      <ul><li>Three 15–30 sec videos</li><li>Up to three looks</li><li>One creative direction</li><li>Alternate opening for the lead video</li></ul>
-      <a href="mailto:maryamjejeola002@gmail.com?subject=Quote%20request%3A%20Collection%20Launch&amp;body=Hi%20Ria%2C%0D%0A%0D%0AI%E2%80%99m%20interested%20in%20your%20Collection%20Launch%20package%20for%20a%20modest%20fashion%20campaign.%20Could%20you%20share%20your%20availability%2C%20what%20you%E2%80%99ll%20need%20from%20our%20team%2C%20and%20the%20next%20steps%20for%20confirming%20a%20quote%3F%0D%0A%0D%0AThank%20you!" aria-label="Get a quote for Collection Launch">Get a Quote</a>
-    </article>
-<article class="fashion-package">
-      <h3>Ad Creative Pack</h3>
-      <p class="fashion-rate">$750</p><p class="fashion-local">₦900,000</p>
-      <div class="fashion-divider" aria-hidden="true"></div>
-      <p class="fashion-fit">For testing paid social</p>
-      <ul><li>Three 15–30 sec ads</li><li>Two openings per ad</li><li>Vertical edits for social</li><li>30 days of brand-account ad use</li></ul>
-      <a href="mailto:maryamjejeola002@gmail.com?subject=Quote%20request%3A%20Ad%20Creative%20Pack&amp;body=Hi%20Ria%2C%0D%0A%0D%0AI%E2%80%99m%20interested%20in%20your%20Ad%20Creative%20Pack%20package%20for%20a%20modest%20fashion%20campaign.%20Could%20you%20share%20your%20availability%2C%20what%20you%E2%80%99ll%20need%20from%20our%20team%2C%20and%20the%20next%20steps%20for%20confirming%20a%20quote%3F%0D%0A%0D%0AThank%20you!" aria-label="Get a quote for Ad Creative Pack">Get a Quote</a>
-    </article>
-<article class="fashion-package">
-      <h3>Monthly Content</h3>
-      <p class="fashion-rate">$1,050 / mo</p><p class="fashion-local">₦1,200,000 / mo</p>
-      <div class="fashion-divider" aria-hidden="true"></div>
-      <p class="fashion-fit">For a steady content calendar</p>
-      <ul><li>Six videos per month</li><li>Two delivery batches</li><li>Consistent campaign styling</li><li>One revision per video</li></ul>
-      <a href="mailto:maryamjejeola002@gmail.com?subject=Quote%20request%3A%20Monthly%20Content&amp;body=Hi%20Ria%2C%0D%0A%0D%0AI%E2%80%99m%20interested%20in%20your%20Monthly%20Content%20package%20for%20a%20modest%20fashion%20campaign.%20Could%20you%20share%20your%20availability%2C%20what%20you%E2%80%99ll%20need%20from%20our%20team%2C%20and%20the%20next%20steps%20for%20confirming%20a%20quote%3F%0D%0A%0D%0AThank%20you!" aria-label="Get a quote for Monthly Content">Get a Quote</a>
-    </article>
-  </div>
-  <p class="fashion-terms">All packages include creative direction, scripting, AI production, editing, and organic use on your brand’s channels. For the other packages, paid ad usage is quoted separately.</p>
 </section>
 <section class="wrap section" id="process" aria-labelledby="process-title">
 <h2 id="process-title" class="portfolio-chrome">How it Runs <span class="portfolio-pointer">👇&#xFE0E;</span></h2>
@@ -166,46 +141,6 @@ footer.ria-footer{display:block;background:linear-gradient(135deg,#041115,#0b292
 <img src="/portfolio/director-ria.webp" alt="Director Ria in a pink hijab and white outfit" width="850" height="850" loading="lazy" decoding="async">
 <h2 id="portfolio-about-title" class="portfolio-chrome">About me</h2>
 <p>I’m Director Ria, an AI creative director and the founder of Fuse Atelier. I’ve earned over $4,000 across 12 creative jobs on Upwork and built repeat work with international clients. I now create AI campaign videos for modest fashion brands, with close attention to the details shoppers look for: how the fabric drapes, how the silhouette moves, and how a full outfit comes together.</p>
-</section>
-<section class="wrap section fashion-offers" aria-labelledby="plan-title">
-<h2 id="plan-title" class="portfolio-chrome">Choose Your Plan</h2>
-<p class="portfolio-intro">Book one standout reel, launch a collection, test paid ads, or keep your content calendar filled.</p>
-<header class="fashion-banner"><h3 class="fashion-banner-title"><span>Take Your Collection</span><em>From Lookbook to Motion</em></h3><p>AI campaign videos for modest fashion</p></header>
-  <div class="fashion-grid">
-    <article class="fashion-package">
-      <h3>Signature Reel</h3>
-      <p class="fashion-rate">$200</p><p class="fashion-local">₦250,000</p>
-      <div class="fashion-divider" aria-hidden="true"></div>
-      <p class="fashion-fit">For one standout look</p>
-      <ul><li>One 15–25 sec video</li><li>One product or outfit</li><li>Two to three scenes</li><li>One edit revision</li></ul>
-      <a href="mailto:maryamjejeola002@gmail.com?subject=Quote%20request%3A%20Signature%20Reel&amp;body=Hi%20Ria%2C%0D%0A%0D%0AI%E2%80%99m%20interested%20in%20your%20Signature%20Reel%20package%20for%20a%20modest%20fashion%20campaign.%20Could%20you%20share%20your%20availability%2C%20what%20you%E2%80%99ll%20need%20from%20our%20team%2C%20and%20the%20next%20steps%20for%20confirming%20a%20quote%3F%0D%0A%0D%0AThank%20you!" aria-label="Get a quote for Signature Reel">Get a Quote</a>
-    </article>
-<article class="fashion-package">
-      <h3>Collection Launch</h3>
-      <p class="fashion-rate">$550</p><p class="fashion-local">₦650,000</p>
-      <div class="fashion-divider" aria-hidden="true"></div>
-      <p class="fashion-fit">For your next drop</p>
-      <ul><li>Three 15–30 sec videos</li><li>Up to three looks</li><li>One creative direction</li><li>Alternate opening for the lead video</li></ul>
-      <a href="mailto:maryamjejeola002@gmail.com?subject=Quote%20request%3A%20Collection%20Launch&amp;body=Hi%20Ria%2C%0D%0A%0D%0AI%E2%80%99m%20interested%20in%20your%20Collection%20Launch%20package%20for%20a%20modest%20fashion%20campaign.%20Could%20you%20share%20your%20availability%2C%20what%20you%E2%80%99ll%20need%20from%20our%20team%2C%20and%20the%20next%20steps%20for%20confirming%20a%20quote%3F%0D%0A%0D%0AThank%20you!" aria-label="Get a quote for Collection Launch">Get a Quote</a>
-    </article>
-<article class="fashion-package">
-      <h3>Ad Creative Pack</h3>
-      <p class="fashion-rate">$750</p><p class="fashion-local">₦900,000</p>
-      <div class="fashion-divider" aria-hidden="true"></div>
-      <p class="fashion-fit">For testing paid social</p>
-      <ul><li>Three 15–30 sec ads</li><li>Two openings per ad</li><li>Vertical edits for social</li><li>30 days of brand-account ad use</li></ul>
-      <a href="mailto:maryamjejeola002@gmail.com?subject=Quote%20request%3A%20Ad%20Creative%20Pack&amp;body=Hi%20Ria%2C%0D%0A%0D%0AI%E2%80%99m%20interested%20in%20your%20Ad%20Creative%20Pack%20package%20for%20a%20modest%20fashion%20campaign.%20Could%20you%20share%20your%20availability%2C%20what%20you%E2%80%99ll%20need%20from%20our%20team%2C%20and%20the%20next%20steps%20for%20confirming%20a%20quote%3F%0D%0A%0D%0AThank%20you!" aria-label="Get a quote for Ad Creative Pack">Get a Quote</a>
-    </article>
-<article class="fashion-package">
-      <h3>Monthly Content</h3>
-      <p class="fashion-rate">$1,050 / mo</p><p class="fashion-local">₦1,200,000 / mo</p>
-      <div class="fashion-divider" aria-hidden="true"></div>
-      <p class="fashion-fit">For a steady content calendar</p>
-      <ul><li>Six videos per month</li><li>Two delivery batches</li><li>Consistent campaign styling</li><li>One revision per video</li></ul>
-      <a href="mailto:maryamjejeola002@gmail.com?subject=Quote%20request%3A%20Monthly%20Content&amp;body=Hi%20Ria%2C%0D%0A%0D%0AI%E2%80%99m%20interested%20in%20your%20Monthly%20Content%20package%20for%20a%20modest%20fashion%20campaign.%20Could%20you%20share%20your%20availability%2C%20what%20you%E2%80%99ll%20need%20from%20our%20team%2C%20and%20the%20next%20steps%20for%20confirming%20a%20quote%3F%0D%0A%0D%0AThank%20you!" aria-label="Get a quote for Monthly Content">Get a Quote</a>
-    </article>
-  </div>
-  <p class="fashion-terms">All packages include creative direction, scripting, AI production, editing, and organic use on your brand’s channels. For the other packages, paid ad usage is quoted separately.</p>
 </section>
 <section class="wrap section portfolio-contact" id="proposal" aria-labelledby="proposal-title">
 <h2 id="proposal-title" class="portfolio-chrome">Send me a Personal Proposal</h2>
@@ -232,7 +167,7 @@ footer.ria-footer{display:block;background:linear-gradient(135deg,#041115,#0b292
 </main><footer class="ria-footer">
 <div class="wrap ria-footer-inner">
 <div><a class="ria-footer-name" href="#ria-hero-title">DIRECTOR RIA</a><p>AI campaign videos for modest fashion brands.</p></div>
-<nav aria-label="Portfolio footer"><a href="#work">Explore my work</a><a href="#campaign-packages">View packages</a><a href="#proposal">Start a project</a></nav>
+<nav aria-label="Portfolio footer"><a href="#work">Explore my work</a><a href="#proposal">Start a project</a></nav>
 <div class="ria-footer-contact"><a href="mailto:maryamjejeola002@gmail.com">Email me</a><a href="https://wa.me/2349044558101" target="_blank" rel="noopener">WhatsApp ↗</a></div>
 <small>© <span id="year">2026</span> Director Ria · <a href="/">Fuse Atelier</a></small>
 </div></footer></body></html>
