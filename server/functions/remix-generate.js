@@ -7,6 +7,17 @@ exports.handler=async event=>{
  try{body=JSON.parse(event.body||'{}')}catch{return json(400,{error:'Invalid request.'})}
  const user=await getUser(event);
  if(!user)return json(401,{error:'Please sign in to create.'});
+ if(body.action==='capabilities'||body.model==='alibaba/happy-wan/video-edit'){
+  let allowed=false;
+  if(String(user.email||'').trim().toLowerCase()==='riadigitals0@gmail.com'){
+   const {data,error}=await admin().from('profiles').select('is_admin').eq('id',user.id).maybeSingle();
+   if(error)return json(503,{error:'Could not verify Scene Remix access.'});
+   allowed=data?.is_admin===true;
+  }
+  if(body.action==='capabilities')return json(200,{happyWan:allowed});
+  if(!allowed)return json(403,{error:'This Scene Remix mode is restricted.'});
+  return run(event,body,user);
+ }
  if(body.action==='upload-ticket'){
   try{
    const pageAsset=body.purpose==='page';
