@@ -463,6 +463,7 @@ if(typeof window.AbortSignal?.timeout!=='function'&&typeof window.AbortControlle
     const style=document.createElement('style');
     style.id='fuse-rim-style';
     style.textContent=`
+    .reference-header .pricing-link>small,.reference-header .pricing-badge{z-index:5!important}
     @property --fuse-angle{syntax:"<angle>";initial-value:0deg;inherits:false}
     @keyframes fuse-orbit{to{--fuse-angle:360deg}}
     @keyframes fuse-edges{
