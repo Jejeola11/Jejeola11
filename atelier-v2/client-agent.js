@@ -289,7 +289,7 @@ function renderDetail(){
     </section>${verifiedInformation(p)}
     <button type="button" id="openProspectPitch" class="chrome-button full">Send pitch to this brand</button>`;
   if(state.detailTab==='contacts')content=`<section class="evidence-card"><button id="enrichContacts" class="chrome-button">Research missing contacts ↗</button><p>Checks About, Contact and Team pages plus targeted business searches. Your pitches and tracking stay saved.</p>${m.contact_research?`<small>Last checked: ${escape(date(m.contact_research.checked_at))} · ${escape(({verified:'Source-verified details found',incomplete:'Some pages could not be checked',inaccessible:'Website could not be opened',not_publicly_found:'No matching public details found'})[m.contact_research.status]||'Checked')}</small>`:''}</section><section class="evidence-card"><h3>Decision maker</h3><p>${escape(m.person?.name||p.founder_name||'Not found')}${m.person?.role?' · '+escape(m.person.role):''}</p>${m.person?`<details><summary>View role evidence</summary><p class="evidence-quote">“${escape(m.person.quote)}”</p>${source(m.person.source_url,'Role source ↗')}</details>`:''}</section><div class="contact-list">${contacts(p).map((c,i)=>`<section class="contact-item"><b>${escape(c.kind.replaceAll('_',' '))}${c.checked_at?' · source checked':' · recheck before use'}</b><p>${escape(c.value)}</p>${c.quote?`<details><summary>View evidence</summary><p class="evidence-quote">${escape(c.quote)}</p>${source(c.source_url)}</details>`:''}<div class="contact-actions"><button data-copy-contact="${i}">Copy</button>${c.kind==='email'?`<a href="mailto:${escape(c.value)}">Open email ↗</a>`:c.kind==='phone'?`<a href="tel:${escape(c.value.replace(/[^\d+]/g,''))}">Call ↗</a>`:url(c.value)?`<a href="${escape(url(c.value))}" target="_blank" rel="noopener noreferrer">Open ↗</a>`:''}</div>${source(c.source_url)}</section>`).join('')}</div><p class="offer-note">A published phone number is not automatically a WhatsApp contact. Use only the channel the business actually provides.</p>`;
-  if(state.detailTab==='pitch')content=`${m.project?`<section class="evidence-card"><h3>Your relevant proof</h3><p>${escape(m.project.title)} · ${m.project.kind==='client'?'Client work':'Concept work'}</p><p>${escape(m.project_match)}</p>${source(m.project.url,'Open project ↗')}</section>`:''}${`<section class="evidence-card"><h3>Rewrite email</h3><label class="field pitch-field" for="rewriteEmailNotes"><span>What would you like to add?</span><textarea id="rewriteEmailNotes" maxlength="2000" rows="3" placeholder="I made a video for your brand. Here’s the link: …">${escape(rewritten?.notes||'')}</textarea></label><button type="button" id="rewriteEmail" class="chrome-button" ${rewritingEmails.has(p.id)?'disabled':''}>${rewritingEmails.has(p.id)?'Rewriting…':`Rewrite <span aria-hidden="true">✧</span> ${rewriteCost} credit${rewriteCost===1?'':'s'}`}</button></section>`}${field('emailSubject','Email subject',rewritten?.subject||m.subject||'An idea for '+p.brand_name)}<label class="field pitch-field"><span>Email draft</span><textarea id="emailDraft">${escape(rewritten?.email||p.pitch_email||'No email draft is saved for this older prospect.')}</textarea></label><div class="action-row"><button class="chrome-button" data-copy-email>Copy email</button>${pitchButton(p,'email')}</div><label class="field pitch-field"><span>Short DM</span><textarea id="dmDraft">${escape(p.pitch_instagram||p.pitch_linkedin||'No DM draft is saved.')}</textarea></label><div class="action-row"><button class="chrome-button" data-copy-dm>Copy DM</button>${pitchButton(p,'dm')}</div>${m.first_question?`<section class="evidence-card"><h3>When they reply</h3><p>${escape(m.first_question)}</p></section>`:''}`;
+  if(state.detailTab==='pitch')content=`${m.project?`<section class="evidence-card"><h3>Your relevant proof</h3><p>${escape(m.project.title)} · ${m.project.kind==='client'?'Client work':'Concept work'}</p><p>${escape(m.project_match)}</p>${source(m.project.url,'Open project ↗')}</section>`:''}${initialPitches(p).length||p.last_contacted_at?'':`<section id="pitchRewritePanel" class="evidence-card"><h3>Rewrite Pitch Message</h3><label class="field pitch-field" for="rewriteEmailNotes"><span>What would you like to add?</span><textarea id="rewriteEmailNotes" maxlength="2000" rows="3" placeholder="I made a video for your brand. Here’s the link: …">${escape(rewritten?.notes||'')}</textarea></label><button type="button" id="rewriteEmail" class="chrome-button" ${rewritingEmails.has(p.id)?'disabled':''}>${rewritingEmails.has(p.id)?'Rewriting…':`Rewrite <span aria-hidden="true">✧</span> ${rewriteCost} credit${rewriteCost===1?'':'s'}`}</button></section>`}${field('emailSubject','Email subject',rewritten?.subject||m.subject||'An idea for '+p.brand_name)}<label class="field pitch-field"><span>Email draft</span><textarea id="emailDraft">${escape(rewritten?.email||p.pitch_email||'No email draft is saved for this older prospect.')}</textarea></label><div class="action-row"><button class="chrome-button" data-copy-email>Copy email</button>${pitchButton(p,'email')}</div><label class="field pitch-field"><span>Short DM</span><textarea id="dmDraft">${escape(rewritten?.dm||p.pitch_instagram||p.pitch_linkedin||'No DM draft is saved.')}</textarea></label><div class="action-row"><button class="chrome-button" data-copy-dm>Copy DM</button>${pitchButton(p,'dm')}</div>${m.first_question?`<section class="evidence-card"><h3>When they reply</h3><p>${escape(m.first_question)}</p></section>`:''}`;
   if(state.detailTab==='track'){
     const reminder=state.followups.find(x=>x.prospect_id===p.id&&x.status!=='cancelled');
     const assist=m.reply_assist;
@@ -321,24 +321,25 @@ function renderDetail(){
     const button=event.currentTarget;
     const notes=$('rewriteEmailNotes').value.trim();
     const subjectField=$('prospectContent').querySelector('[name="emailSubject"]');
-    const emailField=$('emailDraft');
+    const emailField=$('emailDraft'),dmField=$('dmDraft');
     const status=$('detailStatus');
-    if(!notes){status.textContent='Add what you’d like to include in the email.';return;}
-    if(rewritingEmails.has(p.id))return;
+    if(!notes){status.textContent='Add what you’d like to include in the pitch.';return;}
+    if(rewritingEmails.has(p.id)||markingPitches.has(p.id))return;
     rewritingEmails.add(p.id);
     const buttonLabel=button.innerHTML;
     button.disabled=true;
     button.textContent='Rewriting…';
     status.textContent='';
     try{
-      const draft=await api({action:'rewrite-email',id:p.id,subject:subjectField.value,email:emailField.value,instructions:notes});
-      rewrittenEmails.set(p.id,{subject:draft.subject,email:draft.email,notes});
+      const draft=await api({action:'rewrite-email',id:p.id,subject:subjectField.value,email:emailField.value,dm:dmField.value,instructions:notes});
+      rewrittenEmails.set(p.id,{subject:draft.subject,email:draft.email,dm:draft.dm,notes});
       state.credits=draft.credits;
       if($('menuCredits'))$('menuCredits').textContent=state.credits+' left';
       if(button.isConnected){
         subjectField.value=draft.subject;
         emailField.value=draft.email;
-        status.textContent='Email rewritten. Review your draft before sending.';
+        dmField.value=draft.dm;
+        status.textContent='Email and DM rewritten. Review both drafts before sending.';
       }
     }catch(error){
       if(button.isConnected)status.textContent=error.message;
@@ -357,6 +358,7 @@ function renderDetail(){
   };
   $('refreshPitch')?.addEventListener('click',e=>operate(e.currentTarget,{action:'refresh-pitch'}));
   document.querySelectorAll('[data-mark-pitch]').forEach(button=>button.onclick=async()=>{
+    if(rewritingEmails.has(p.id)){toast('Wait for the rewritten drafts before marking sent.');return;}
     if(markingPitches.has(p.id)||pitchSent(state.selected,button.dataset.markPitch))return;
     const email=button.dataset.markPitch==='email';
     const message=$(email?'emailDraft':'dmDraft').value.trim();
@@ -371,7 +373,7 @@ function renderDetail(){
       const result=await api({action:'record-message',id:p.id,kind:'initial',channel,message});
       updated=result.prospect;
       state.prospects=state.prospects.map(item=>item.id===p.id?updated:item);
-      if(state.selected?.id===p.id)state.selected=updated;
+      if(state.selected?.id===p.id){state.selected=updated;$('pitchRewritePanel')?.remove();}
       render();
       toast('Pitch marked as sent and saved to My Proposals.');
     }catch(error){

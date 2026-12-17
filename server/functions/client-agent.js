@@ -165,29 +165,32 @@ exports.handler=async event=>{
       if(!uuid(body.id))return response(400,{error:'Invalid prospect ID'});
       const subject=agent.clean(body.subject,180);
       const email=agent.clean(body.email,6000);
+      const dm=agent.clean(body.dm||'',3000);
       const instructions=agent.clean(body.instructions,2000);
       if(!subject||!email||!instructions)return response(400,{error:'Add your subject, email draft and rewrite notes.'});
       const [prospect,balance]=await Promise.all([
-        db.from('client_prospects').select('brand_name').eq('user_id',user.id).eq('id',body.id).maybeSingle(),
+        db.from('client_prospects').select('brand_name,last_contacted_at,conversation_json').eq('user_id',user.id).eq('id',body.id).maybeSingle(),
         db.from('fuse_credit_balances').select('credits,is_admin').eq('id',user.id).single()
       ]);
       if(prospect.error||balance.error)throw prospect.error||balance.error;
       if(!prospect.data)return response(404,{error:'Prospect not found'});
-      if(!balance.data.is_admin&&balance.data.credits<REWRITE_COST)return response(402,{error:'You need 1 credit to rewrite an email.'});
+      if(prospect.data.last_contacted_at||prospect.data.conversation_json?.some(m=>m.kind==='initial'))return response(409,{error:'This pitch was already sent.'});
+      if(!balance.data.is_admin&&balance.data.credits<REWRITE_COST)return response(402,{error:'You need 1 credit to rewrite a pitch.'});
 
       const generated=await agent.openAI('responses',{
         model:agent.MODEL,store:false,max_output_tokens:2200,text:{format:{type:'json_object'}},
-        instructions:'Rewrite one short outbound email for the named brand. Follow the user’s rewrite notes as editing requests only. Preserve supported facts, offer terms, sender name, and links. Include relevant new facts and exact links supplied in the notes. Do not invent names, attachments, URLs, results, deadlines, or claims of viewing a video. If the sender says they made a video but provides no link, mention the video and offer to share it. Return JSON with subject and email string fields.',
-        input:JSON.stringify({brand:prospect.data.brand_name,subject,email,notes:instructions})
+        instructions:'Rewrite the outbound email and a concise, conversational direct message for the same brand. Apply the notes to both drafts. Keep the DM short and omit the subject line. Follow the user’s rewrite notes as editing requests only. Preserve supported facts, offer terms, sender name, and links. Include relevant new facts and exact links supplied in the notes. Do not invent names, attachments, URLs, results, deadlines, or claims of viewing a video. If the sender says they made a video but provides no link, mention the video and offer to share it. Return JSON with subject, email and dm string fields.',
+        input:JSON.stringify({brand:prospect.data.brand_name,subject,email,dm,notes:instructions})
       });
       const result=agent.jsonOutput(generated);
       const nextSubject=agent.clean(result.subject,180).replace(/[\r\n]+/g,' ');
       const nextEmail=agent.clean(result.email,6000);
-      if(!nextSubject||!nextEmail)throw Error('Empty rewritten email');
+      const nextDM=agent.clean(result.dm||'',3000);
+      if(!nextSubject||!nextEmail||!nextDM)throw Error('Incomplete rewritten pitch');
       const spent=await wallet.spend(db,user.id,REWRITE_COST);
       if(spent.error)throw spent.error;
-      if(spent.data==null)return response(402,{error:'You need 1 credit to rewrite an email.'});
-      return response(200,{subject:nextSubject,email:nextEmail,credits:spent.data});
+      if(spent.data==null)return response(402,{error:'You need 1 credit to rewrite a pitch.'});
+      return response(200,{subject:nextSubject,email:nextEmail,dm:nextDM,credits:spent.data});
     }
     if(body.action==='update-prospect'){
       if(!uuid(body.id))return response(400,{error:'Invalid prospect ID'});
