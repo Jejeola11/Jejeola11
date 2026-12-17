@@ -2397,3 +2397,14 @@ body[data-page="client"] {
   -webkit-text-fill-color: transparent;
   width: fit-content;
 }
+
+.proposal-board{max-width:760px;margin:0 auto 36px;display:grid;gap:18px}
+.proposal-board #proposal-title{font:700 clamp(22px,6vw,32px)/1.25 Montserrat,sans-serif;letter-spacing:-.035em;margin:10px 0 8px;background:var(--academy-chrome);background-clip:text;-webkit-background-clip:text;color:transparent}
+.proposal-board details{border:2px solid transparent;border-radius:24px;background:linear-gradient(125deg,#103638,#001719 54%,#000607) padding-box,var(--academy-chrome) border-box;box-shadow:0 10px 24px #0003;color:#fff}
+.proposal-board summary,.proposal-board button{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px clamp(15px,5vw,26px);min-height:76px;list-style:none;cursor:pointer;font-size:clamp(14px,4.2vw,18px);font-weight:600}
+.proposal-board summary::-webkit-details-marker{display:none}
+.proposal-board svg,.proposal-board small{color:#e3ff86;flex:none}
+.proposal-board details[open] svg{transform:rotate(180deg)}
+.proposal-board button,.proposal-board p{border:0;border-top:1px solid #ffffff24;margin:0;padding:16px 18px;line-height:1.5;text-align:left;font-size:14px;color:#dceeee;background:none;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.proposal-board button{min-height:56px;flex-wrap:wrap}
+.proposal-board :focus-visible{outline:2px solid white;outline-offset:-5px;border-radius:20px}

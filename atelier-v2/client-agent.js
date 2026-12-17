@@ -69,6 +69,7 @@ function render(){
   if($('clientBack'))$('clientBack').onclick=()=>{if(history.state?.clientInner)history.back();else navigate('discover')};
   $('app').innerHTML=(innerView?'':header())+`<div class="client-view" id="clientView">${state.view==='profile'?ClientProfile.render(state):state.view==='offer'?renderOffer():state.view==='proposals'?renderProposals():state.view==='tracker'?renderTracker():state.view==='prospects'?renderProspects():state.view==='recent'?renderRecent():renderDiscover()}</div>`;
   document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>navigate(b.dataset.view));
+  if(state.view==='proposals')loadProposalHistory();
   if(state.view==='profile')ClientProfile.mount(state,render,toast);
   document.querySelectorAll('[data-setup]').forEach(b=>b.onclick=()=>openSetup());
   document.querySelectorAll('[data-prospect]').forEach(b=>b.onclick=()=>openProspect(b.dataset.prospect));
@@ -138,9 +139,57 @@ function pitchButton(p,type){
   const sent=pitchSent(p,type);
   return `<button type="button" class="chrome-button" data-mark-pitch="${type}" ${sent||markingPitches.has(p.id)?'disabled':''}>${sent?'<span aria-hidden="true">✓</span> SENT':'Mark sent'}</button>`;
 }
+function proposalGroups(prospects){
+  const offers=[], responses=[], submissions=[];
+  for(const p of prospects){
+    const history=p.conversation_json||[];
+    const secured=['deposit_paid','in_delivery','delivered','won'].includes(p.status);
+    const answered=secured||p.status==='replied'||p.reply_text?.trim()||history.some(m=>m.kind==='received');
+    const contacted=answered||p.last_contacted_at||initialPitches(p).length||history.some(m=>m.kind==='follow_up')||
+      ['asked','contacted','pitched','sample_sent','proposal_sent'].includes(p.status);
+    if(secured) offers.push(p);
+    if(answered) responses.push(p);
+    if(contacted) submissions.push(p);
+  }
+  return [
+    ['Offers',offers,'Jobs marked won, paid, in delivery or delivered will appear here.'],
+    ['Responded',responses,'Record a client reply in your tracker to see it here.'],
+    ['Submitted Proposals',submissions,'Mark an email or DM as sent in Your Pitch to see it here.']
+  ];
+}
+let loadingHistory=false,completeHistory=null;
+async function loadProposalHistory(){
+  const base=state.prospects;
+  if(loadingHistory||base.length<300||completeHistory===base)return;
+  loadingHistory=true;
+  try{
+    const all=new Map(base.map(p=>[p.id,p]));
+    for(let offset=300;;offset+=100){
+      const {rows}=await api({action:'proposal-page',offset});
+      if(base!==state.prospects)return;
+      for(const row of rows)if(!all.has(row.id))all.set(row.id,row);
+      if(rows.length<100)break;
+    }
+    state.prospects=completeHistory=[...all.values()];
+    if(state.view==='proposals')render();
+  }catch{
+    if($('historyNote'))$('historyNote').textContent='Only recent records are shown. Reopen Proposals to retry.';
+  }finally{
+    loadingHistory=false;
+    if(base!==state.prospects&&state.view==='proposals')loadProposalHistory();
+  }
+}
 function renderProposals(){
-  const rows=state.prospects.filter(p=>initialPitches(p).length||p.last_contacted_at||['proposal_sent','deposit_paid','in_delivery','delivered','won'].includes(p.status));
-  return `<div class="section-heading"><h2>My Proposals</h2><small>${rows.length} tracked</small></div><p class="prospects-intro">Your sent pitches and prospects with active or completed proposals.</p><div class="prospect-grid">${rows.length?rows.map(card).join(''):'<div class="empty"><h2>No proposals tracked yet.</h2><p>Mark an email or DM as sent from Your Pitch to see it here.</p></div>'}</div>`;
+  const expanded=document.querySelector('.proposal-board details[open]')?.dataset.group;
+  return `<section class="proposal-board" aria-labelledby="proposal-title">
+    <h1 id="proposal-title">Proposals and offers</h1>
+    ${state.prospects.length>=300&&completeHistory!==state.prospects?'<small id="historyNote" role="status">Loading older records…</small>':''}
+    ${proposalGroups(state.prospects).map(([label,rows,hint],i)=>`
+      <details name="proposal-list" data-group="${i}" ${expanded===String(i)?'open':''}>
+        <summary>${label} (${rows.length})<svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20"><path d="M4 7l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        ${rows.length?rows.map(p=>`<button type="button" data-prospect="${escape(p.id)}"><span>${escape(founderTitle(p))}</span><small>${escape(statusNames[p.status]||'Tracked')} →</small></button>`).join(''):`<p>${hint}</p>`}
+      </details>`).join('')}
+  </section>`;
 }
 function renderTracker(){
   const rows=state.prospects;

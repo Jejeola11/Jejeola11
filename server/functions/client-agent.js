@@ -22,10 +22,18 @@ exports.handler=async event=>{
       if(body.action==='load')return response(200,{locked:true});
       return response(403,{error:'Unlock Money Engine or the 14-Day Challenge to use the Client Agent.',code:'AGENT_COURSE_REQUIRED'});
     }
+    if(body.action==='proposal-page'){
+      const offset=Number(body.offset);
+      if(!Number.isSafeInteger(offset)||offset<0)return response(400,{error:'Invalid offset'});
+      const page=await db.from('client_prospects').select('*').eq('user_id',user.id)
+        .order('created_at',{ascending:false}).order('id').range(offset,offset+99);
+      if(page.error)throw page.error;
+      return response(200,{rows:page.data||[]});
+    }
     if(body.action==='load'){
       const [profile,prospects,jobs,balance,followups,portfolio]=await Promise.all([
         db.from('client_agent_profiles').select('*').eq('user_id',user.id).maybeSingle(),
-        db.from('client_prospects').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(300),
+        db.from('client_prospects').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).order('id').limit(300),
         db.from('client_agent_jobs').select('*').eq('user_id',user.id).order('created_at',{ascending:false}).limit(5),
         db.from('fuse_credit_balances').select('credits').eq('id',user.id).single(),
         db.from('client_agent_followups').select('id,prospect_id,due_at,status,draft,sent_at,last_error').eq('user_id',user.id).order('created_at',{ascending:false}).limit(300),
