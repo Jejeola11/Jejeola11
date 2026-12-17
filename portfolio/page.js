@@ -40,7 +40,6 @@ player.addEventListener('click', event => {
   if(event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) player.close();
  }
 });
-document.querySelector('#year').textContent = new Date().getFullYear();
 const hero = document.querySelector('#hero-video');
 hero.muted = true;
 function syncHero() {
