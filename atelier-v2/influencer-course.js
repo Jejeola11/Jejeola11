@@ -20,7 +20,7 @@
       task:'Create your first AI remix video and submit it.'
     }
   };
-  let modules=[],current=0;
+  let modules=[],current=0,locked=true;
   function closeDrawer(){drawer.classList.remove('open');drawer.setAttribute('aria-hidden','true');backdrop.hidden=true;$('openModules').setAttribute('aria-expanded','false');}
   function openDrawer(){drawer.classList.add('open');drawer.setAttribute('aria-hidden','false');backdrop.hidden=false;$('openModules').setAttribute('aria-expanded','true');$('closeModules').focus();}
   $('openModules').onclick=openDrawer;$('closeModules').onclick=closeDrawer;backdrop.onclick=closeDrawer;
@@ -52,8 +52,8 @@
     $('moduleSummary').textContent=details?.summary||'';
     $('moduleAction').textContent=details?.task||'Complete the exercise from this lesson and share it in the course group.';
     player.replaceChildren();
-    let video=null;try{video=media(module.url)}catch{}
-    if(video)player.append(video);else{const placeholder=document.createElement('span');placeholder.textContent='Video coming soon';player.append(placeholder)}
+    let video=null;if(!locked)try{video=media(module.url)}catch{}
+    if(video)player.append(video);else{const placeholder=document.createElement('span');placeholder.textContent=locked?'🔒 Unlock to watch':'Video coming soon';player.append(placeholder)}
     $('nextModule').hidden=index===modules.length-1;
     $('nextModule').disabled=index===modules.length-1;
     $('drawerProgress').style.width=((index+1)/modules.length*100)+'%';
@@ -150,17 +150,17 @@
   (async()=>{
     try{
       const client=await Fuse.client();const {data}=await client.auth.getSession();const token=data?.session?.access_token;
-      if(!token){access.innerHTML='<p>Sign in to check access to this course.</p><a href="/signup/">Sign in</a>';return;}
-      const response=await fetch('/api/influencer-course',{headers:{authorization:'Bearer '+token},cache:'no-store'});
+
+      const response=await fetch('/api/influencer-course',{headers:token?{authorization:'Bearer '+token}:{},cache:'no-store'});
       const course=await response.json();if(!response.ok){access.textContent=course.error||'Could not open this course.';return;}
-      modules=course.modules||[];
+      locked=!!course.locked;modules=course.modules||[];
       if(!modules.length){access.textContent='No course modules are currently available.';return;}
       $('moduleCount').textContent=modules.length+(modules.length===1?' module':' modules')+' · Learn at your pace';
       modules.forEach((module,index)=>{const button=document.createElement('button');button.type='button';const dot=document.createElement('i');dot.setAttribute('aria-hidden','true');const title=document.createElement('span');title.textContent=moduleLabel(module);button.append(dot,title);button.onclick=()=>select(index);$('moduleList').append(button)});
-      mountWorkbook(data.session.user.id);
-      access.hidden=true;$('courseBonuses').hidden=false;
+      if(!locked)mountWorkbook(data.session.user.id);
+      access.hidden=true;$('courseBonuses').hidden=locked;
       const params=new URLSearchParams(location.search);
-      if(params.get('bonus')==='workbook'){showWorkbook();return;}
+      if(!locked&&params.get('bonus')==='workbook'){showWorkbook();return;}
       const requested=modules.findIndex(module=>module.number===Number(params.get('module')));
       select(Math.max(0,requested));
     }catch{access.textContent='Could not check course access. Please try again.';}
