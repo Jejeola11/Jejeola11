@@ -238,12 +238,12 @@ async function loadVideo(lesson,version){
 }
 
 async function open(i,scroll=false){
-  if(!accessVerified||i<0||i>=lessons.length||!permittedLesson(lessons[i]))return;
+  if(!accessVerified||i<0||i>=lessons.length)return;
   index=i;
   const lesson=lessons[i],module=modules[lesson.moduleIndex];
   const version=++requestVersion;
   openModules.add(module.key);
-  markProgress(lesson.key);
+  if(permittedLesson(lesson))markProgress(lesson.key);
   $('lessonKicker').textContent=course.name.toUpperCase()+' · '+(module.kicker||module.title).toUpperCase();
   $('lessonTitle').textContent=lesson.title;
   document.title=cleanTopic(lesson.title)+' · Fuse Atelier';
@@ -263,6 +263,17 @@ async function open(i,scroll=false){
   $('nextLesson').disabled=i>=lessons.length-1;
   history.replaceState(null,'','?course='+encodeURIComponent(key)+'&lesson='+encodeURIComponent(lesson.key));
   renderDrawer();
+  if(!permittedLesson(lesson)){
+    $('lessonPlayer').hidden=false;
+    setPlayerMessage('🔒 Unlock to watch');
+    $('lessonPrimaryAction').hidden=true;
+    $('retryLesson').hidden=true;
+    if($('resourceReader'))$('resourceReader').hidden=true;
+    document.querySelector('.learn-card').hidden=true;
+    $('lessonStatus').textContent='Unlock this course from Academy to start learning.';
+    return;
+  }
+  document.querySelector('.learn-card').hidden=false;
   const resourceReader=$('resourceReader');
   document.querySelector('.learn-card > h2').textContent=lesson.kind==='reading'?'Lesson recap':'What you’ll learn';
   if(lesson.kind==='reading' && resourceReader){
@@ -399,7 +410,7 @@ $('lessonPrimaryAction').hidden=true;document.querySelector('.learn-card').hidde
     const sb=await Fuse.client();
     const {data:auth,error:authError}=await sb.auth.getSession();
     if(authError)throw authError;
-    if(!auth.session){$('lessonTitle').textContent='Open your course';setPlayerMessage('Sign in with your enrolled email','Your paid lessons stay private until your course access is checked.');const button=document.createElement('button');button.type='button';button.className='chrome-button';button.textContent='Sign in to start learning';button.onclick=async()=>{if(await FuseExplore.requireAccount({reason:'Sign in with the email linked to your purchase to open your course.'}))location.reload()};$('lessonPlayer').append(button);$('lessonStatus').textContent='You can also explore free tutorials without an account.';return;}
+    if(!auth.session){accessVerified=true;$('openModules').disabled=false;open(selected);return;}
     const [profile,unlocks]=await Promise.all([
       sb.from('profiles').select('is_admin').eq('id',auth.session.user.id).maybeSingle(),
       sb.from('academy_entitlements').select('module_key').eq('user_id',auth.session.user.id)
@@ -414,10 +425,7 @@ $('lessonPrimaryAction').hidden=true;document.querySelector('.learn-card').hidde
       if(key==='money')return owned.has('money');
       return owned.has(lesson.moduleKey);
     };
-    const first=lessons.findIndex(permittedLesson);
-    if(first<0){$('lessonTitle').textContent='Course access required';setPlayerMessage('This course is not included in your account.');$('lessonStatus').textContent='Open Academy to purchase this course, or sign in with your enrolled email.';return;}
     accessVerified=true;
-    if(!permittedLesson(lessons[selected]))selected=first;
     $('openModules').disabled=false;$('lessonPrimaryAction').hidden=false;document.querySelector('.learn-card').hidden=false;
     sb.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==auth.session.user.id){accessVerified=false;setPlayerMessage('Your lesson is locked','Sign in again when you are ready to continue.');$('lessonPrimaryAction').hidden=true;document.querySelector('.learn-card').hidden=true;const button=document.createElement('button');button.type='button';button.textContent='Continue learning';button.onclick=async()=>{if(await FuseExplore.requireAccount({reason:'Sign in again to continue your private course.'}))location.reload()};$('lessonPlayer').append(button);}});
     open(selected);
