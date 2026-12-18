@@ -88,6 +88,8 @@
       influencerFeature.hidden=activeCourseTab==='mine'&&!allowed;
       influencerFeature.dataset.courseAccess=allowed?'unlocked':'locked';
       const button=influencerFeature.querySelector('.tutorial-open-button');
+      if(!allowed&&!influencerFeature.querySelector('.preview-course')){const preview=document.createElement('a');preview.className='academy-start preview-course';preview.textContent='See content';preview.href='/atelier-v2/influencer-course.html';button.after(preview);}
+      if(allowed)influencerFeature.querySelector('.preview-course')?.remove();
       const price=prices.naira(prices.amount('influencer'));
       button.innerHTML=allowed?'Tap Here <span aria-hidden="true">↗</span>':'Unlock for '+price;
       button.setAttribute('aria-label',allowed?'Open AI influencer course':'Unlock AI influencer course for '+price);
@@ -102,6 +104,8 @@
       row.classList.toggle('is-locked',!allowed);
       row.querySelector('.academy-lock-label')?.remove();
       row.href=guest?'#':allowed?meta.href:'#';
+      if(!allowed&&course!=='ebook'&&course!=='membership'&&!row.querySelector('.preview-course')){const preview=document.createElement('button');preview.type='button';preview.className='academy-start preview-course';preview.textContent='See content';preview.onclick=event=>{event.preventDefault();event.stopPropagation();location.assign(meta.href)};row.querySelector('.academy-copy').append(preview);}
+      if(allowed)row.querySelector('.preview-course')?.remove();
       const cta=row.querySelector('.academy-start');
       if(cta) cta.textContent=allowed?'Start':'Unlock · '+prices.naira(prices.amount(course));
     });
