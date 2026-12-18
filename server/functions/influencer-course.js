@@ -14,14 +14,15 @@ exports.handler=async event=>{
   if(!['GET','POST'].includes(event.httpMethod))return json(405,{error:'Method not allowed'});
   try{
     const user=await getUser(event);
-    if(!user)return json(401,{error:'Sign in to view this course.'});
+    const preview=()=>json(200,{locked:true,modules:MODULES.map((module,index)=>({...module,number:index+1}))});
+    if(!user)return event.httpMethod==='GET'?preview():json(401,{error:'Sign in required.'});
     const {data,error}=await admin().from('profiles').select('is_admin').eq('id',user.id).maybeSingle();
     if(error)throw error;
     const isOwner=!!data?.is_admin&&String(user.email||'').trim().toLowerCase()===OWNER_EMAIL;
     if(!isOwner){
       const {data:unlock,error:unlockError}=await admin().from('academy_entitlements').select('module_key').eq('user_id',user.id).eq('module_key','ai-influencer-course').maybeSingle();
       if(unlockError)throw unlockError;
-      if(!unlock)return json(403,{error:'Unlock this course first.'});
+      if(!unlock)return event.httpMethod==='GET'?preview():json(403,{error:'Unlock this course first.'});
     }
     if(event.httpMethod==='POST'&&!isOwner)return json(403,{error:'Owner access only.'});
     const db=admin();
