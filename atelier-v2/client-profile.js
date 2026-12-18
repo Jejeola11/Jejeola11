@@ -489,10 +489,36 @@
     }
     function openProjectEditor(existing=null){
       const dialog=document.createElement('dialog');dialog.className='portfolio-dialog portfolio-create';
-      dialog.innerHTML='<form><div class="portfolio-dialog-head"><h2>'+(existing?'Edit Your Project':'Add a new portfolio project')+'</h2><button type="button" aria-label="Close">×</button></div><p>All fields are required unless otherwise indicated.</p><label>Project title *<input name="title" required maxlength="100" placeholder="Enter a brief but descriptive title." value="'+esc(existing?.title||'')+'"></label><small class="portfolio-count" data-for="title">100 characters left</small><label>Your role (optional)<input name="role" maxlength="100" placeholder="e.g., AI Video Creator & Editor" value="'+esc(existing?.role||existing?.my_role||'')+'"></label><small class="portfolio-count" data-for="role">100 characters left</small><label>Project description *<textarea name="description" required maxlength="2000" rows="4" placeholder="Briefly describe the project’s goals, your solution and the impact you made here.">'+esc(existing?.description||'')+'</textarea></label><small class="portfolio-count" data-for="description">2000 characters left</small><label class="portfolio-upload">Add images, videos, audio or files<input name="media" type="file" multiple accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.txt,.zip"></label><label>Website link (optional)<input name="website" type="url" placeholder="https://example.com" value="'+esc(existing?.website||'')+'"></label><div class="portfolio-preview">'+(existing?mediaList(existing):'')+'</div><p class="portfolio-status" role="status"></p><p class="portfolio-error" role="alert"></p><div class="portfolio-actions"><button type="submit" class="chrome-button">Save project</button></div></form>';
+      dialog.innerHTML='<form><div class="portfolio-dialog-head"><h2>'+(existing?'Edit Your Project':'Add a new portfolio project')+'</h2><button type="button" aria-label="Close">×</button></div><p>All fields are required unless otherwise indicated.</p><label>Project title *<input name="title" required maxlength="100" placeholder="Enter a brief but descriptive title." value="'+esc(existing?.title||'')+'"></label><small class="portfolio-count" data-for="title">100 characters left</small><label>Your role (optional)<input name="role" maxlength="100" placeholder="e.g., AI Video Creator & Editor" value="'+esc(existing?.role||existing?.my_role||'')+'"></label><small class="portfolio-count" data-for="role">100 characters left</small><label>Project description *<textarea name="description" required maxlength="2000" rows="4" placeholder="Briefly describe the project’s goals, your solution and the impact you made here.">'+esc(existing?.description||'')+'</textarea></label><small class="portfolio-count" data-for="description">2000 characters left</small><div class="portfolio-upload">Add images, videos, audio or files<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="secondary-button" data-pick="media" style="flex:1;min-width:0">Choose Files</button><button type="button" class="secondary-button" data-pick="photos" style="flex:1;min-width:0">Choose Photo</button></div><input name="media" type="file" multiple hidden style="display:none"><input name="photos" type="file" accept="image/*,video/*" multiple hidden style="display:none"><small style="display:block;margin-top:8px">Up to 3 videos per project</small></div><label>Website link (optional)<input name="website" type="url" placeholder="https://example.com" value="'+esc(existing?.website||'')+'"></label><div class="portfolio-preview">'+(existing?mediaList(existing):'')+'</div><p class="portfolio-status" role="status"></p><p class="portfolio-error" role="alert"></p><div class="portfolio-actions"><button type="submit" class="chrome-button">Save project</button></div></form>';
       document.body.append(dialog);dialog.showModal();dialog.scrollTop=0;dialog.querySelector('.portfolio-dialog-head button').focus({preventScroll:true});dialog.querySelector('.portfolio-dialog-head button').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
       for(const input of dialog.querySelectorAll('[maxlength]')){const count=()=>dialog.querySelector('[data-for="'+input.name+'"]').textContent=(input.maxLength-input.value.length)+' characters left';input.oninput=count;count()}
-      const fileInput=dialog.querySelector('[name="media"]');fileInput.onchange=()=>{const box=dialog.querySelector('.portfolio-preview');box.innerHTML=existing?mediaList(existing):'';for(const file of fileInput.files){const item=document.createElement('p');item.textContent=file.name;box.append(item)}};
+      const pickers = [...dialog.querySelectorAll('input[type="file"]')];
+      const pickButtons = [...dialog.querySelectorAll('[data-pick]')];
+      const selected = [];
+      const existingMedia = existing?.media?.length ? [...existing.media] : existing?.url && existing.url !== existing.website ? [{url:existing.url,name:existing.title}] : [];
+      const isVideo = file => (file.type || '').startsWith('video/') || /\.(mp4|mov|webm|m4v|avi|mkv|3gp|mpeg|mpg|ogv)(?:$|[?#])/i.test(file.name || file.url || '') || /\.(mp4|mov|webm|m4v|avi|mkv|3gp|mpeg|mpg|ogv)(?:$|[?#])/i.test(file.url || '');
+      const renderSelected = () => {
+        const box = dialog.querySelector('.portfolio-preview');
+        box.innerHTML = existing ? mediaList(existing) : '';
+        selected.forEach((file,index) => {
+          const item = document.createElement('p');
+          item.textContent = file.name + ' ';
+          const remove = document.createElement('button');
+          remove.type = 'button'; remove.className = 'secondary-button'; remove.textContent = 'Remove';
+          remove.onclick = () => { if(button.disabled) return; selected.splice(index,1); renderSelected(); };
+          item.append(remove); box.append(item);
+        });
+      };
+      pickButtons.forEach(btn => btn.onclick = () => dialog.querySelector('[name="'+btn.dataset.pick+'"]').click());
+      pickers.forEach(input => input.onchange = () => {
+        error.textContent = '';
+        for(const file of input.files){
+          if(selected.some(f => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified)) continue;
+          if(isVideo(file) && [...existingMedia,...selected].filter(isVideo).length >= 3){error.textContent='You can add up to 3 videos per project.';continue;}
+          selected.push(file);
+        }
+        input.value = ''; renderSelected();
+      });
       const form = dialog.querySelector('form');
       const button = form.querySelector('[type="submit"]');
       const closeButton = dialog.querySelector('.portfolio-dialog-head button');
@@ -510,7 +536,8 @@
         const role = form.elements.role.value.trim();
         const description = form.elements.description.value.trim();
         const website = safeLink(form.elements.website.value.trim());
-        const files = [...fileInput.files];
+        const files = [...selected];
+        if ([...existingMedia,...files].filter(isVideo).length > 3 && files.some(isVideo)) { error.textContent = "You can add up to 3 videos per project."; return; }
         if (!title || !description) {
           error.textContent = 'Add a title and project description.';
           return;
@@ -526,7 +553,8 @@
           error.textContent = oversized.name + ' is too large. The limit is 100 MB for video and 20 MB for other files.';
           return;
         }
-        button.disabled = closeButton.disabled = fileInput.disabled = true;
+        button.disabled = closeButton.disabled = true;
+        [...pickers,...pickButtons].forEach(control => control.disabled = true);
         try {
           const media = existing?.media?.length ? [...existing.media] :
             existing?.url && existing.url !== existing.website ? [{ url: existing.url, name: existing.title }] : [];
@@ -575,7 +603,8 @@
         } finally {
           status.textContent = '';
           button.textContent = 'Save project';
-          button.disabled = closeButton.disabled = fileInput.disabled = false;
+          button.disabled = closeButton.disabled = false;
+          [...pickers,...pickButtons].forEach(control => control.disabled = false);
         }
       };
     }
