@@ -54,4 +54,16 @@ test('reject duplicates, ebook, unknown and wrong count',()=>{const item=COMMERC
 test('preserve legacy course ownership without including unrelated courses',()=>{assert(b.owns(new Set(['flyer-m2']),'design'));assert(!b.owns(new Set(['flyer-m2']),'video'));assert(b.owns(new Set(['atelier-full']),'landing'));assert(!b.owns(new Set(['atelier-full']),'influencer'))});
 test('owned course rejected before payment; lookup failure fails closed',async()=>{const db={from:()=>({select:()=>({eq:async()=>({data:[{module_key:'money'}]})})})};await assert.rejects(b.assertUnowned(db,'u',['money','video']),/already unlocked/);await b.assertUnowned(db,'u',['design','video']);});
 test('retired email coupon cannot open a cheap new checkout',()=>{const d=require('../server/functions/_influencer-email-discount');assert.equal(d.hasValidCoupon('academy-influencer','EMAIL30'),false);assert(d.isDiscountedTransaction('academy-influencer',{promo_code:'EMAIL30',amount_naira:6930},6930))});
-test('country currencies and rates never control settlement amounts',()=>{const {COUNTRY_CURRENCY:c}=require('../server/functions/global-pricing');assert.equal(c.GB,'GBP');assert.equal(c.GH,'GHS');assert.equal(c.NG,'NGN')});
+test('all countries get NGN pricing and settlement',async()=>{
+  const {handler}=require('../server/functions/global-pricing');
+  for(const country of ['NG','US','GB','GH','AU','ZZ',undefined]){
+    const response=await handler({httpMethod:'GET',headers:{'x-vercel-ip-country':country}});
+    assert.equal(response.statusCode,200);
+    const data=JSON.parse(response.body);
+    assert.equal(data.currency,'NGN');
+    assert.equal(data.rate,1);
+    assert.deepEqual(data.rates,{NGN:1});
+    assert.equal(data.estimated,false);
+    assert.equal(data.checkoutCurrency,'NGN');
+  }
+});

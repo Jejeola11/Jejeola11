@@ -17,14 +17,13 @@
 const PACKS = {
   // ---- One-time Fuse Atelier credit packs — 16 Sep 2026 ----
   // Exact student-facing prices used by atelier-v2/pricing.html.
-  // amount_usd is display guidance for international buyers; Paystack currently
-  // initializes NGN checkout from amount_naira.
-  starter: { label: 'Starter', amount_naira: 1000,  amount_usd: 1,  credits: 10,  kind: 'pack' },
-  mini:    { label: 'Mini',    amount_naira: 2500,  amount_usd: 2,  credits: 26,  kind: 'pack' },
-  creator: { label: 'Creator', amount_naira: 5000,  amount_usd: 4,  credits: 55,  kind: 'pack' },
-  pro:     { label: 'Pro',     amount_naira: 10000, amount_usd: 8,  credits: 115, kind: 'pack' },
-  studio:  { label: 'Studio',  amount_naira: 20000, amount_usd: 15, credits: 240, kind: 'pack' },
-  power:   { label: 'Power',   amount_naira: 50000, amount_usd: 38, credits: 650, kind: 'pack' },
+  // Paystack initializes NGN checkout from amount_naira.
+  starter: { label: 'Starter', amount_naira: 1000,  credits: 10,  kind: 'pack' },
+  mini:    { label: 'Mini',    amount_naira: 2500,  credits: 26,  kind: 'pack' },
+  creator: { label: 'Creator', amount_naira: 5000,  credits: 55,  kind: 'pack' },
+  pro:     { label: 'Pro',     amount_naira: 10000, credits: 115, kind: 'pack' },
+  studio:  { label: 'Studio',  amount_naira: 20000, credits: 240, kind: 'pack' },
+  power:   { label: 'Power',   amount_naira: 50000, credits: 650, kind: 'pack' },
 
   // ---- Monthly plans (renew by paying again; we remind before expiry) ----
   // Repriced 10 Aug 2026 (Ria's second pricing pass) — naira AND credits both

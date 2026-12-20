@@ -15,7 +15,7 @@
   for(const button of options)button.setAttribute('aria-pressed',String(button.dataset.courseCountry===country));
   const sale=pricing.saleActive();
   const price=pricing.naira(pricing.amount('influencer'));
-  amounts.forEach(el=>el.textContent=sale||country==='NG'?price:'$17');
+  amounts.forEach(el=>el.textContent=price);
   for(const [link,original] of links){
    if(!sale){link.href=original;continue;}
    const url=new URL(original);
