@@ -13,14 +13,12 @@
  function render(){
   if(badge)badge.textContent=country==='OTHER'?'INTL':country;
   for(const button of options)button.setAttribute('aria-pressed',String(button.dataset.courseCountry===country));
-  const sale=pricing.saleActive();
   const price=pricing.naira(pricing.amount('influencer'));
   amounts.forEach(el=>el.textContent=price);
   for(const [link,original] of links){
-   if(!sale){link.href=original;continue;}
    const url=new URL(original);
    const message=url.searchParams.get('text')||'Hi Director Ria, I’d like to buy the Viral AI Influencer course.';
-   url.searchParams.set('text',message+' I’m joining at the December sale price of '+price+'.');
+   url.searchParams.set('text',message+' I’m joining at the course price of '+price+'.');
    link.href=url.href;
   }
  }

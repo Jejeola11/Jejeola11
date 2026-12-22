@@ -8,7 +8,7 @@
     || typeof window.HTMLDialogElement?.prototype.showModal !== 'function') return;
 
   if (!window.FuseAcademyPrices) {
-    try { await import('/atelier-v2/academy-prices.js?v=membership-1'); }
+    try { await import('/atelier-v2/academy-prices.js?v=retail-20261222'); }
     catch { return; }
   }
   const { December, membership, saleActive, naira } = window.FuseAcademyPrices;

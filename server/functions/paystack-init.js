@@ -53,7 +53,7 @@ exports.handler=async event=>{
  const response=await fetch('https://api.paystack.co/transaction/initialize',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({
   email:user.email,amount:price.amount*100,currency:'NGN',channels:['bank_transfer','card','bank','ussd'],
   callback_url:appUrl+'/api/paystack-complete',
-  metadata:{user_id:user.id,pack:key,kind:item.kind,amount_naira:price.amount,discount_applied:price.discount,promo_code:coupon||null,course:item.course||null,pricing_version:decemberSale?academyPrices.December.id:'premium-20261115',custom_fields:[{display_name:'Product',variable_name:'product',value:item.label}]}
+  metadata:{user_id:user.id,pack:key,kind:item.kind,amount_naira:price.amount,discount_applied:price.discount,promo_code:coupon||null,course:item.course||null,pricing_version:decemberSale?academyPrices.December.id:key.startsWith('academy-')&&item.kind==='course'?academyPrices.retailVersion:'premium-20261115',custom_fields:[{display_name:'Product',variable_name:'product',value:item.label}]}
  })});
  const data=await response.json();if(!response.ok||!data.status||!data.data?.authorization_url)return json(502,{error:data.message||'Could not start Paystack checkout.'});
  return json(200,{authorization_url:data.data.authorization_url,reference:data.data.reference||null,amount_naira:price.amount,discount_applied:price.discount});

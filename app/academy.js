@@ -139,7 +139,7 @@ window.FUSE_ACADEMY_MONEY={
     {
       id: 'first-client', name: 'The First Client',
       desc: 'Learn one AI skill today, make a real sample, and get your first paying client inside 7 days.',
-      unlockKey: 'atelier-lane-a', pillars: '*', accent: '#A9FF67', price: 5000,
+      unlockKey: 'atelier-lane-a', pillars: '*', accent: '#A9FF67', price: 7500,
     },
     {
       id: 'lane-b', name: 'Lane B — The Client Offer Engine',
@@ -155,7 +155,7 @@ window.FUSE_ACADEMY_MONEY={
     {
       id: 'ai-ugc', name: 'AI UGC & Influencer',
       desc: 'AI UGC, influencer content and product visuals with no traditional shoot. Included with The First Client.',
-      unlockKey: 'atelier-lane-a', pillars: ['video'], accent: '#FF9BE1', price: 5000,
+      unlockKey: 'atelier-lane-a', pillars: ['video'], accent: '#FF9BE1', price: 7500,
     },
     {
       id: 'dollar-lane', name: 'The Dollar Lane',
