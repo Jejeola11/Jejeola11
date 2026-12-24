@@ -158,6 +158,12 @@
       $('moduleCount').textContent=modules.length+(modules.length===1?' module':' modules')+' · Learn at your pace';
       modules.forEach((module,index)=>{const button=document.createElement('button');button.type='button';const dot=document.createElement('i');dot.setAttribute('aria-hidden','true');const title=document.createElement('span');title.textContent=moduleLabel(module);button.append(dot,title);button.onclick=()=>select(index);$('moduleList').append(button)});
       if(!locked)mountWorkbook(data.session.user.id);
+      if(!locked&&course.community){
+        $('proCommunity').hidden=false;
+        const link=$('proCommunityLink');
+        if(course.community.invite){link.href=course.community.invite;$('proCommunityMessage').textContent='Your Pro membership includes access to the private community.';}
+        else{link.href='https://wa.me/2349044558101?text=Hi%20Director%20Ria%2C%20I%20have%20purchased%20Influencer%20Pro.%20Please%20help%20me%20join%20the%20private%20community.';link.textContent='Request your private invite';$('proCommunityMessage').textContent='Your Pro access is confirmed. Request your private community invite from Director Ria.';}
+      }
       access.hidden=true;$('courseBonuses').hidden=locked;
       const params=new URLSearchParams(location.search);
       if(!locked&&params.get('bonus')==='workbook'){showWorkbook();return;}

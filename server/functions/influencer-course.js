@@ -39,12 +39,20 @@ exports.handler=async event=>{
       if(saveError)throw saveError;
       return json(200,{ok:true,lesson_key:key,url});
     }
+    let community=null;
+    const {data:pro,error:proError}=await db.from('payments').select('id').eq('user_id',user.id).eq('pack','academy-influencer-pro').eq('status','success').limit(1);
+    if(proError)throw proError;
+    if(pro?.length){
+      let invite='';
+      try{const u=new URL(process.env.FUSE_INFLUENCER_PRO_COMMUNITY_URL||'');if(u.protocol==='https:'&&!u.username&&!u.password)invite=u.href;}catch{}
+      community={invite:invite||null};
+    }
     const {data:videos,error:videoError}=await db.from('course_videos').select('lesson_key,url,has_video').in('lesson_key',MODULES.map(module=>module.key));
     if(videoError)throw videoError;
-    return json(200,{title:'Create & Monetize Viral AI Influencers',modules:MODULES.map(({key,title},index)=>{
+    return { ...json(200,{community,title:'Create & Monetize Viral AI Influencers',modules:MODULES.map(({key,title},index)=>{
       const row=videos?.find(video=>video.lesson_key===key);
       const url=row?.has_video&&row.url||'';
       return {number:index+1,key,title,url,status:url?'Video connected':'Video coming soon'};
-    })});
+    })}),headers:{'Content-Type':'application/json','Cache-Control':'private, no-store'}};
   }catch(error){console.error('[Influencer course]',error.message);return json(500,{error:'Could not load this course. Please try again.'});}
 };

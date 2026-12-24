@@ -10,8 +10,11 @@ function matchesAcademyAmount(item, meta, tx) {
   const paid = Number(tx.amount);
   const declared = Number(meta.amount_naira);
   if (tx.currency !== 'NGN' || !Number.isSafeInteger(declared) || paid !== declared * 100) return false;
+  if (meta.pack === 'academy-influencer-pro') return meta.pricing_version === 'influencer-tiers-20261224' && declared === 25000;
+  if (meta.pack === 'academy-influencer' && meta.pricing_version === 'influencer-tiers-20261224') return declared === 15000;
+  if (meta.pack === 'academy-influencer' && meta.pricing_version === prices.retailVersion) return declared === 7500;
   if (meta.pricing_version === prices.December.id) {
-    return isSaleTransaction(meta, tx) && declared === prices.saleAmount(item.course);
+    return isSaleTransaction(meta, tx) && declared === (meta.pack === 'academy-influencer' ? 7500 : prices.saleAmount(item.course));
   }
   if (meta.pricing_version === prices.legacyDecember.id) {
     const oldAmount = item.course === 'ebook' ? prices.legacyDecember.ebook : prices.legacyDecember.course;
