@@ -1,6 +1,8 @@
 (async () => {
   'use strict';
 
+  // Influencer has its own paid plans and must never show the Fest pop-up.
+  if (/^\/(?:public\/)?influencer(?:\/|$)/i.test(location.pathname)) return;
   const page = location.pathname.split('/').pop();
   const query = new URLSearchParams(location.search);
   const staffPages = ['admin.html', 'admin-media-upload.html', 'creator-admin.html', 'credit-admin.html'];
