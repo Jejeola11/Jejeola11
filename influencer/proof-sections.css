@@ -1,0 +1,46 @@
+/* Scoped proof cards carried over from the Challenge landing page. */
+.ip-coach-results,.ip-student-results{background:#001012;color:#fff;border-top:1px solid #263536;text-align:center}
+.ip-student-testimonials{background:#e5d888;color:#001012;border-top:1px solid #f3e8ac;border-bottom:1px solid #b7aa61;text-align:center}
+.ip-wrap{width:min(1000px,calc(100% - 48px));margin:auto;padding:54px 0}
+.ip-marker{margin-bottom:25px;text-align:left}
+.ip-student-testimonials .ip-marker{color:#a71e2d}
+.ip-student-testimonials .ip-marker b{background:#a71e2d;color:#fff}
+.ip-student-testimonials .ip-marker:after{background:linear-gradient(90deg,#a71e2d55,transparent)}
+.ip-coach-results-inner>h2,.ip-student-results-inner>h2{max-width:740px;margin:0 auto 30px;font-size:clamp(24px,4vw,38px);line-height:1.4;font-weight:800;letter-spacing:-.025em}
+.ip-coach-results-grid,.ip-student-first-row,.ip-student-proof-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;text-align:left}
+.ip-coach-result-card,.ip-student-result-card{min-width:0;border:1px solid #315456;border-radius:12px;overflow:hidden;background:#062125;box-shadow:0 12px 30px #0004}
+.ip-coach-result-image{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#fff;overflow:hidden}
+.ip-coach-result-image img,.ip-student-proof-square img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
+.ip-coach-result-caption,.ip-student-result-caption{padding:20px}
+.ip-coach-result-caption h3,.ip-student-result-caption h3{font-size:clamp(16px,2.5vw,21px);line-height:1.5;margin:0 0 10px;font-weight:800}
+.ip-coach-result-caption p,.ip-student-result-caption p{font-size:clamp(13px,1.8vw,16px);line-height:1.75;color:#fff;margin:0;max-width:none}
+.ip-coach-proof-callout{display:flex;align-items:flex-start;gap:17px;margin:27px auto 0;padding:24px 27px;text-align:left;border:1.5px solid #ba2d37;border-radius:9px;background:linear-gradient(120deg,#ffe66a,#dfff4e 60%,#eeffe0);color:#001012;box-shadow:0 15px 32px #0005,inset 0 1px 0 #fff9}
+.ip-coach-proof-icon{flex:none;display:grid;place-items:center;width:33px;height:33px;border:1px solid #a92531;border-radius:7px;color:#a92531;font-size:19px;line-height:1}
+.ip-coach-proof-callout h3{color:#a71e2d;font-size:clamp(16px,2.5vw,22px);line-height:1.35;margin:0 0 8px;font-weight:800}
+.ip-coach-proof-callout p{font-size:clamp(12px,1.8vw,16px);line-height:1.65;margin:0;font-weight:600;color:#001012;max-width:none}
+.ip-student-results-inner>h2{margin-bottom:18px}
+.ip-student-results-sub{font-size:clamp(13px,2vw,16px);color:#fff;max-width:640px;line-height:1.9;margin:0 auto 28px}
+.ip-student-highlight{border:1px solid #c2d16f70;border-radius:10px;background:linear-gradient(125deg,#0b2c30,#00191b);padding:21px 24px;text-align:center;max-width:800px;margin:0 auto 24px;box-shadow:0 12px 32px #0004}
+.ip-student-highlight>strong{display:block;font-size:clamp(36px,6vw,54px);font-weight:800;line-height:1.15;margin-bottom:8px}
+.ip-student-highlight>p{font-size:clamp(12px,2vw,16px);line-height:1.65;max-width:580px;margin:0 auto;color:#fff}
+.ip-student-proof-stories{display:grid;gap:20px;text-align:left}
+.ip-student-proof-square{width:100%;aspect-ratio:1;overflow:hidden;background:#00191b}
+.ip-student-paired-story .ip-student-proof-pair{gap:0}
+.ip-student-paired-story .ip-student-proof-square:first-child{border-right:1px solid #315456}
+.ip-student-paired-story>.ip-student-result-caption{padding:22px}
+.ip-student-paired-story>.ip-student-result-caption h3{font-size:clamp(17px,2.5vw,22px)}
+.ip-student-first-row{align-items:stretch}
+.ip-student-strategy-cta{display:flex;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:100%;margin:28px auto 0;text-align:center;font-size:14px;font-weight:800;text-decoration:none;padding:13px 21px;border-radius:9px;background:var(--chrome);border:1px solid #eeffe070;color:#001012}
+.ip-testimonial-inner{max-width:1000px;padding-top:60px;padding-bottom:66px}
+.ip-student-testimonials h2{max-width:780px;font-size:clamp(23px,4vw,36px);line-height:1.22;text-align:center;margin:0 auto 16px;font-weight:800}
+.ip-testimonial-intro{max-width:630px;margin:0 auto 32px;text-align:center;font-size:clamp(13px,2vw,16px);line-height:1.65;font-weight:600}
+.ip-testimonial-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;text-align:left}
+.ip-testimonial-card{display:flex;flex-direction:column;min-width:0;padding:21px 22px;background:linear-gradient(135deg,#001012,#1b4c52 62%,#062125);border:1px solid #315456;border-radius:9px;color:#eeffe0;box-shadow:0 10px 22px #00101233,inset 0 1px 0 #eeffe026}
+.ip-testimonial-mark{height:32px;color:#e04a54;font-size:42px;font-weight:800;line-height:1}
+.ip-testimonial-card p{font-size:clamp(12px,1.8vw,15px);line-height:1.55;margin:10px 0 8px;color:#f2f6e9;max-width:none}
+.ip-testimonial-meta{display:flex;flex-direction:column;gap:5px;margin-top:0;padding-top:8px;border-top:1px solid #eeffe033}
+.ip-testimonial-meta strong{color:#ffe66a;font-size:clamp(12px,1.6vw,15px)}
+.ip-testimonial-meta span{color:#c2d3ce;font-size:clamp(11px,1.5vw,13px)}
+.ip-testimonial-note{font-size:12px;line-height:1.5;text-align:center;margin:18px auto 0;color:#394446;max-width:660px}
+@media(max-width:760px){.ip-wrap{width:calc(100% - 32px);padding:42px 0}.ip-marker{margin-bottom:20px}.ip-coach-results-inner>h2,.ip-student-results-inner>h2{font-size:24px;line-height:1.4;margin-bottom:24px}.ip-coach-results-grid,.ip-student-first-row{gap:12px}.ip-coach-result-caption,.ip-student-result-caption{padding:14px 12px}.ip-coach-result-caption h3,.ip-student-result-caption h3{font-size:14px;line-height:1.5}.ip-coach-result-caption p,.ip-student-result-caption p{font-size:12px;line-height:1.75}.ip-coach-proof-callout{gap:11px;margin-top:20px;padding:18px 15px}.ip-coach-proof-icon{width:27px;height:27px;font-size:16px}.ip-coach-proof-callout h3{font-size:16px}.ip-coach-proof-callout p{font-size:12px}.ip-student-results-sub{font-size:13px;margin-bottom:23px}.ip-student-highlight{padding:16px;margin-bottom:18px}.ip-student-highlight>strong{font-size:36px}.ip-student-highlight>p{font-size:12px}.ip-student-proof-stories{gap:16px}.ip-student-paired-story>.ip-student-result-caption{padding:16px 15px}.ip-student-paired-story>.ip-student-result-caption h3{font-size:16px}.ip-student-paired-story>.ip-student-result-caption p{font-size:13px}.ip-student-strategy-cta{font-size:12px;padding:12px 14px;gap:8px}.ip-testimonial-inner{padding-top:48px;padding-bottom:53px}.ip-testimonial-intro{font-size:13px;margin-bottom:22px}.ip-testimonial-grid{gap:8px}.ip-testimonial-card{padding:14px 11px}.ip-testimonial-mark{height:25px;font-size:32px}.ip-testimonial-card p{font-size:11px;line-height:1.5;margin:8px 0 7px}.ip-testimonial-meta{padding-top:7px}.ip-testimonial-meta strong{font-size:11px}.ip-testimonial-meta span{font-size:10px}.ip-testimonial-note{font-size:11px}}
+@media(max-width:340px){.ip-testimonial-grid,.ip-coach-results-grid,.ip-student-first-row{grid-template-columns:1fr}.ip-coach-result-caption p,.ip-student-result-caption p,.ip-testimonial-card p{font-size:13px}}
