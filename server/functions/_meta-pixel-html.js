@@ -5,6 +5,8 @@ function injectMetaPixel(html) {
   if (html.includes('data-fuse-meta-pixel=') || /\bfbq\s*\(\s*['"]init['"]\s*,\s*['"]1572886284692299['"]/.test(html)) return html;
   if (/<head(?:\s[^>]*)?>/i.test(html)) return html.replace(/<head(?:\s[^>]*)?>/i, m => m+'\n<!-- Meta Pixel Code -->\n'+SCRIPT+'\n<!-- End Meta Pixel Code -->\n');
   if (/<html(?:\s[^>]*)?>/i.test(html)) return html.replace(/<html(?:\s[^>]*)?>/i,m=>m+'<head>'+SCRIPT+'</head>');
+  // Legacy HTML redirects may omit explicit html/head tags. A deferred script will not fire before a synchronous redirect.
+  if (/<!doctype\s+html[^>]*>/i.test(html)) return html.replace(/<!doctype\s+html[^>]*>/i,m=>m+'\n'+SCRIPT+'\n');
   return html;
 }
 module.exports={injectMetaPixel};
