@@ -21,4 +21,5 @@ echo '6f940ab64d03047cb070cab38d4725e27793f44a560cb223c63f4f3796efeed0  influenc
 cat influencer/media/showcase-web-parts/1000444359/part-* > influencer/media/showcase-web/1000444359.mp4
 echo 'fa936afb0d11503d2507973f4f1963ef8cb9de0c25262f6c89130998d5b0abcd  influencer/media/showcase-web/1000444359.mp4' | sha256sum -c -
 rm -rf influencer/media/showcase-web-parts
+node scripts/install-meta-pixel.cjs
 node --test tests/credit-policy.test.cjs && cd atelier-v2/media/academy && f=course-intro-upload-1763.mp4 && cat course-upload-part[0-9][0-9] > $f && echo "e2c9f9a9d1ef3c50569319719ce3ea2937fba18f1348347502c6e315c33caa56  $f" | sha256sum -c - && rm course-upload-part* course-original.part*

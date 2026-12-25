@@ -3,6 +3,7 @@
 // serving them from /api/<function-name> on Vercel.
 const path = require('path');
 const { pathToFileURL } = require('url');
+const { injectMetaPixel } = require('../server/functions/_meta-pixel-html');
 
 async function eventFromRequest(req, fn) {
   let body = req.body;
@@ -54,8 +55,12 @@ module.exports = async function vercelHandler(req, res) {
     if (out && out.multiValueHeaders) {
       for (const [k,v] of Object.entries(out.multiValueHeaders)) if (Array.isArray(v)) res.setHeader(k, v);
     }
-    const payload = out && out.body != null ? out.body : '';
+    let payload = out && out.body != null ? out.body : '';
     if (out && out.isBase64Encoded) return res.end(Buffer.from(payload, 'base64'));
+    if (typeof payload === 'string' && status >= 200 && status < 300 && /text\/html/i.test(String(res.getHeader('content-type') || ''))) {
+      const updated = injectMetaPixel(payload);
+      if (updated !== payload) { res.removeHeader('Content-Length'); payload = updated; }
+    }
     return res.end(typeof payload === 'string' ? payload : JSON.stringify(payload));
   } catch (err) {
     console.error('[Fuse API]', err);
