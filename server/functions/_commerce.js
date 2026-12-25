@@ -4,8 +4,8 @@ const {regular,membership}=require('../../atelier-v2/academy-prices');
 const ACADEMY=Object.freeze({
  'academy-design':{label:'Design & Flyers',amount_naira:regular.design,credits:0,kind:'course',course:'design'},
  'academy-video':{label:'AI UGC & Influencer',amount_naira:regular.video,credits:0,kind:'course',course:'video'},
- 'academy-influencer':{label:'AI Influencer Core',amount_naira:regular.influencer,credits:15,kind:'course',course:'influencer'},
- 'academy-influencer-pro':{label:'AI Influencer Pro',amount_naira:25000,credits:45,kind:'course',course:'influencer'},
+ 'academy-influencer':{label:'AI Influencer Core',amount_naira:regular.influencer,credits:50,kind:'course',course:'influencer'},
+ 'academy-influencer-pro':{label:'AI Influencer Pro',amount_naira:25000,credits:150,kind:'course',course:'influencer'},
  'academy-landing':{label:'Landing Page Design',amount_naira:regular.landing,credits:0,kind:'course',course:'landing'},
  'academy-money':{label:'Money Engine',amount_naira:regular.money,credits:0,kind:'course',course:'money'},
  'academy-challenge':{label:'14-Day AI Video Client Challenge',amount_naira:regular.challenge,credits:0,kind:'course',course:'challenge'},
