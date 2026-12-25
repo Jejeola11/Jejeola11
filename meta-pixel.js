@@ -1,4 +1,4 @@
-/* Meta Pixel — PageView and verified influencer purchases after visitor choice. */
+/* Meta Pixel — consent-based page views and AI Influencer funnel events. */
 (function () {
   'use strict';
   const PIXEL_ID = '1572886284692299';
@@ -31,6 +31,38 @@
   }
   let sent = false;
   let purchaseChecking=false;
+  const productID='ai-influencer-course';
+  const plans={core:{name:'AI Influencer Course Core',value:15000},pro:{name:'AI Influencer Course Pro',value:25000}};
+  const influencerPage=/^\/influencer(?:\/index\.html|\/)?$/.test(location.pathname);
+  function planFromLink(link){
+    try{
+      const url=new URL(link.href,location.origin);
+      if(url.origin!==location.origin||url.pathname!=='/atelier-v2/influencer-checkout.html')return null;
+      const plan=url.searchParams.get('plan');
+      if(!Object.hasOwn(plans,plan))return null;
+      const selected=plans[plan];
+      const test=plan==='core'&&/^[a-f0-9]{48}$/.test(url.searchParams.get('test_checkout')||'');
+      return {name:selected.name,value:test?500:selected.value};
+    }catch(_){return null;}
+  }
+  function trackViewContent(){
+    if(!influencerPage)return;
+    const core=document.querySelector('a.access-button[href*="influencer-checkout.html?plan=core"]');
+    const value=core?(planFromLink(core)?.value||15000):15000;
+    window.fbq('track','ViewContent',{content_name:'AI Influencer Course',content_ids:[productID],content_type:'product',value,currency:'NGN'});
+  }
+  let lastCheckout={name:'',at:0};
+  if(influencerPage)document.addEventListener('click',event=>{
+    if(!sent||!window.fbq||readChoice()!=='allow'||optOutSignal())return;
+    const link=event.target?.closest?.('a[href]');
+    const selected=link&&planFromLink(link);
+    if(!selected)return;
+    const now=Date.now();
+    if(lastCheckout.name===selected.name&&now-lastCheckout.at<1200)return;
+    lastCheckout={name:selected.name,at:now};
+    // This runs in the capture phase, before checkout navigation or Paystack.
+    window.fbq('track','InitiateCheckout',{content_name:selected.name,content_ids:[productID],content_type:'product',value:selected.value,currency:'NGN',num_items:1});
+  },true);
   async function trackVerifiedPurchase(){
     if(purchaseChecking||readChoice()!=='allow'||optOutSignal()||!sent||!window.fbq)return;
     if(location.pathname!=='/atelier-v2/influencer-course.html'||new URLSearchParams(location.search).get('payment')!=='success')return;
@@ -39,11 +71,13 @@
       const response=await fetch('/api/meta-purchase',{method:'POST',credentials:'same-origin',cache:'no-store'});
       if(!response.ok)return;
       const {purchase}=await response.json();
-      if(!purchase||! /^[a-f0-9]{64}$/.test(purchase.eventId)||!Number.isSafeInteger(purchase.value)||purchase.value<=0||purchase.currency!=='NGN'||readChoice()!=='allow'||optOutSignal())return;
-      const key='fuse_meta_purchase_'+purchase.eventId;let already=false;
+      if(!purchase||! /^[A-Za-z0-9.=_-]{1,200}$/.test(purchase.eventId)||! /^[a-f0-9]{64}$/.test(purchase.dedupeKey)||!Number.isSafeInteger(purchase.value)||purchase.value<=0||purchase.currency!=='NGN'||readChoice()!=='allow'||optOutSignal())return;
+      const key='fuse_meta_purchase_'+purchase.dedupeKey;let already=false;
       try{already=localStorage.getItem(key)==='1'}catch(_){}
       if(already)return;
-      window.fbq('track','Purchase',{value:purchase.value,currency:purchase.currency,content_ids:[purchase.pack],content_type:'product'},{eventID:purchase.eventId});
+      const plan=purchase.pack==='academy-influencer-pro'?plans.pro:purchase.pack==='academy-influencer'?plans.core:null;
+      if(!plan)return;
+      window.fbq('track','Purchase',{value:purchase.value,currency:purchase.currency,content_name:plan.name,content_ids:[productID],content_type:'product'},{eventID:purchase.eventId});
       try{localStorage.setItem(key,'1')}catch(_){}
     }catch(_){purchaseChecking=false;}
   }
@@ -64,6 +98,7 @@
     window.fbq('init', PIXEL_ID);
     window.fbq('consent', 'grant');
     window.fbq('track', 'PageView');
+    trackViewContent();
     trackVerifiedPurchase();
   }
   function revokePixel() {
