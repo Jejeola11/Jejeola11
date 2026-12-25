@@ -8,6 +8,10 @@
     "api/project-media.js": {
       "includeFiles": "start/project-parts.json",
       "maxDuration": 60
+    },
+    "api/showcase-media.js": {
+      "includeFiles": "{start/project-parts.json,start/showcase-faststart.json}",
+      "maxDuration": 60
     }
   },
   "routes": [
