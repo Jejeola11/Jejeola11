@@ -120,20 +120,27 @@
     if (optOutSignal()) { choose('deny'); return; }
     if (!document.getElementById('fuse-ad-consent-style')) {
       const css=document.createElement('style'); css.id='fuse-ad-consent-style';
-      css.textContent='#fuse-ad-consent{position:fixed;bottom:16px;left:16px;width:min(360px,calc(100vw - 32px));box-sizing:border-box;z-index:2147483000;background:#071b1d;color:#fff;border:1px solid #637a76;border-radius:12px;padding:14px;box-shadow:0 8px 28px #0007;font:14px/1.45 system-ui,sans-serif;text-align:left}#fuse-ad-consent p{margin:0 0 10px;color:#fff;font:inherit}#fuse-ad-consent a{color:#dfff80;text-decoration:underline}#fuse-ad-consent .fuse-ad-actions{display:flex;gap:8px}#fuse-ad-consent button{flex:1;min-height:40px;border:1px solid #a9beba;border-radius:6px;background:#153637;color:#fff;padding:8px;font:600 13px system-ui;cursor:pointer}#fuse-ad-consent button:focus-visible{outline:2px solid #dfff80;outline-offset:3px}@media(max-width:760px){#fuse-ad-consent{bottom:calc(88px + env(safe-area-inset-bottom,0px));left:12px;width:calc(100vw - 24px);max-width:360px}}';
+      css.textContent='#fuse-ad-consent{position:fixed;bottom:12px;left:12px;width:min(420px,calc(100vw - 24px));box-sizing:border-box;z-index:2147483000;background:#071b1d;color:#fff;border:1px solid #637a76;border-radius:9px;padding:9px 10px;box-shadow:0 4px 14px #0006;font:12px/1.35 system-ui,sans-serif;text-align:left;display:flex;align-items:center;gap:10px}#fuse-ad-consent p{flex:1;margin:0;color:#fff;font:inherit}#fuse-ad-consent a{color:#dfff80;text-decoration:underline}#fuse-ad-consent .fuse-ad-actions{display:flex;gap:5px;flex:none}#fuse-ad-consent button{min-height:36px;border:1px solid #a9beba;border-radius:5px;background:#153637;color:#fff;padding:5px 8px;font:600 12px system-ui;cursor:pointer}#fuse-ad-consent button:focus-visible{outline:2px solid #dfff80;outline-offset:2px}@media(max-width:760px){#fuse-ad-consent{bottom:calc(88px + env(safe-area-inset-bottom,0px));left:8px;width:calc(100vw - 16px);max-width:420px;gap:7px;padding:8px}#fuse-ad-consent button{min-height:40px;padding:5px 7px}}';
       document.head.appendChild(css);
     }
     const panel = document.createElement('aside'); panel.id='fuse-ad-consent';panel.setAttribute('aria-label','Advertising privacy choices');
-    panel.innerHTML='<p>Allow Meta ad measurement? We use optional cookies and page views to measure our ads. <a href="/privacy#advertising-preferences">Privacy details</a>.</p><div class="fuse-ad-actions"><button type="button" data-fuse-ad-choice="deny">Decline</button><button type="button" data-fuse-ad-choice="allow">Allow</button></div>';
+    panel.innerHTML='<p>Optional Meta ad cookies help measure ads. <a href="/privacy#advertising-preferences">Privacy</a>.</p><div class="fuse-ad-actions"><button type="button" data-fuse-ad-choice="deny">Decline</button><button type="button" data-fuse-ad-choice="allow">Allow</button></div>';
     panel.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.fuseAdChoice)));
     document.body.appendChild(panel);
   }
   window.FuseAdPrivacy = { open: showChoices, deny: () => choose('deny') };
   if (optOutSignal()) { saveChoice('deny'); revokePixel(); return; }
-  const choice = readChoice();
-  if (choice === 'allow') startPixel();
-  else if (choice !== 'deny') {
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',showChoices,{once:true}); else showChoices();
+  function applySavedChoice(){
+    if(optOutSignal()){saveChoice('deny');revokePixel();return;}
+    const choice=readChoice();
+    if(choice==='allow')startPixel();
+    else if(choice!=='deny'){
+      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',showChoices,{once:true});
+      else showChoices();
+    }
   }
+  // The private test link is an explicit advertising-consent choice, scoped to a valid test link.
+  if(influencerPage&&window.FusePrivateTestMeasurement?.then)window.FusePrivateTestMeasurement.then(applySavedChoice,applySavedChoice);
+  else applySavedChoice();
   window.addEventListener('pageshow', () => { if (optOutSignal() || readChoice() === 'deny') revokePixel(); });
 })();
