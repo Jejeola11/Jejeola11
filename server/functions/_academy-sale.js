@@ -1,5 +1,6 @@
 'use strict';
 const prices = require('../../atelier-v2/academy-prices');
+const influencerTest=require('./_influencer-test');
 
 function isSaleTransaction(meta, tx) {
   const created = Date.parse(tx.created_at || tx.createdAt || '');
@@ -10,6 +11,7 @@ function matchesAcademyAmount(item, meta, tx) {
   const paid = Number(tx.amount);
   const declared = Number(meta.amount_naira);
   if (tx.currency !== 'NGN' || !Number.isSafeInteger(declared) || paid !== declared * 100) return false;
+  if (meta.pricing_version === influencerTest.VERSION) return meta.pack === 'academy-influencer' && declared === influencerTest.AMOUNT;
   if (meta.pack === 'academy-influencer-pro') return ['influencer-tiers-20261224','influencer-tiers-20261225'].includes(meta.pricing_version) && declared === 25000;
   if (meta.pack === 'academy-influencer' && ['influencer-tiers-20261224','influencer-tiers-20261225'].includes(meta.pricing_version)) return declared === 15000;
   if (meta.pack === 'academy-influencer' && meta.pricing_version === prices.retailVersion) return declared === 7500;

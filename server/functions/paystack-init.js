@@ -1,4 +1,5 @@
 const blackFriday = require('./_black-friday');
+const influencerTest=require('./_influencer-test');
 const {getUser,admin,json}=require('./_supabase');
 const {assertPack}=require('./_credit-policy');
 const {COMMERCE,CREDIT_KEYS}=require('./_commerce');
@@ -26,6 +27,9 @@ exports.handler=async event=>{
  const secret=(process.env.PAYSTACK_SECRET_KEY||'').trim();if(!secret)return json(503,{error:'Paystack is not configured.'});
  // Only the dedicated course can use EMAIL30; reject invalid codes rather than
  // silently collecting the normal full price from a coupon-seeking buyer.
+ const testToken=String(body.test_checkout||'').trim();
+ const testCheckout=key==='academy-influencer'&&influencerTest.validTestToken(testToken);
+ if(testToken&&!testCheckout)return json(403,{error:'This private test checkout is invalid or has expired. Return to the course page.'});
  const suppliedCoupon=String(body.coupon||'').trim();
  const coupon=normalizeCode(suppliedCoupon);
  if(suppliedCoupon&&!hasValidCoupon(key,coupon))return json(400,{error:'This discount code is not valid for this checkout.'});
@@ -39,6 +43,7 @@ exports.handler=async event=>{
  const price=coupon===EMAIL_CODE&&key===EMAIL_PACK
    ?{amount:DISCOUNT_NAIRA,discount:true}
    :await referralPrice(db,user.id,item,key);
+ if(testCheckout){price.amount=influencerTest.AMOUNT;price.discount=true;}
  const now=Date.now();
  const influencerTier=key==='academy-influencer'||key==='academy-influencer-pro';
  const decemberSale=!influencerTier&&item.kind==='course'&&key.startsWith('academy-')&&academyPrices.saleActive(now);
@@ -54,7 +59,7 @@ exports.handler=async event=>{
  const response=await fetch('https://api.paystack.co/transaction/initialize',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({
   email:user.email,amount:price.amount*100,currency:'NGN',channels:['bank_transfer','card','bank','ussd'],
   callback_url:appUrl+'/api/paystack-complete',
-  metadata:{user_id:user.id,pack:key,kind:item.kind,amount_naira:price.amount,discount_applied:price.discount,promo_code:coupon||null,course:item.course||null,pricing_version:influencerTier?'influencer-tiers-20261225':decemberSale?academyPrices.December.id:key.startsWith('academy-')&&item.kind==='course'?academyPrices.retailVersion:'premium-20261115',custom_fields:[{display_name:'Product',variable_name:'product',value:item.label}]}
+  metadata:{user_id:user.id,pack:key,kind:item.kind,amount_naira:price.amount,discount_applied:price.discount,promo_code:coupon||null,course:item.course||null,pricing_version:testCheckout?influencerTest.VERSION:influencerTier?'influencer-tiers-20261225':decemberSale?academyPrices.December.id:key.startsWith('academy-')&&item.kind==='course'?academyPrices.retailVersion:'premium-20261115',custom_fields:[{display_name:'Product',variable_name:'product',value:item.label}]}
  })});
  const data=await response.json();if(!response.ok||!data.status||!data.data?.authorization_url)return json(502,{error:data.message||'Could not start Paystack checkout.'});
  return json(200,{authorization_url:data.data.authorization_url,reference:data.data.reference||null,amount_naira:price.amount,discount_applied:price.discount});

@@ -1,4 +1,4 @@
-/* Meta Pixel — Fuse Atelier, PageView only after visitor choice. */
+/* Meta Pixel — PageView and verified influencer purchases after visitor choice. */
 (function () {
   'use strict';
   const PIXEL_ID = '1572886284692299';
@@ -30,6 +30,23 @@
     try { document.cookie = COOKIE+'='+choice+'; Max-Age=15552000; Path=/; Domain=fuseatelier.com; Secure; SameSite=Lax'; } catch (_) {}
   }
   let sent = false;
+  let purchaseChecking=false;
+  async function trackVerifiedPurchase(){
+    if(purchaseChecking||readChoice()!=='allow'||optOutSignal()||!sent||!window.fbq)return;
+    if(location.pathname!=='/atelier-v2/influencer-course.html'||new URLSearchParams(location.search).get('payment')!=='success')return;
+    purchaseChecking=true;
+    try {
+      const response=await fetch('/api/meta-purchase',{method:'POST',credentials:'same-origin',cache:'no-store'});
+      if(!response.ok)return;
+      const {purchase}=await response.json();
+      if(!purchase||! /^[a-f0-9]{64}$/.test(purchase.eventId)||!Number.isSafeInteger(purchase.value)||purchase.value<=0||purchase.currency!=='NGN'||readChoice()!=='allow'||optOutSignal())return;
+      const key='fuse_meta_purchase_'+purchase.eventId;let already=false;
+      try{already=localStorage.getItem(key)==='1'}catch(_){}
+      if(already)return;
+      window.fbq('track','Purchase',{value:purchase.value,currency:purchase.currency,content_ids:[purchase.pack],content_type:'product'},{eventID:purchase.eventId});
+      try{localStorage.setItem(key,'1')}catch(_){}
+    }catch(_){purchaseChecking=false;}
+  }
   function startPixel() {
     if (sent || optOutSignal() || !safeUrl(location.href) || (document.referrer && !safeUrl(document.referrer))) return;
     sent = true;
@@ -47,6 +64,7 @@
     window.fbq('init', PIXEL_ID);
     window.fbq('consent', 'grant');
     window.fbq('track', 'PageView');
+    trackVerifiedPurchase();
   }
   function revokePixel() {
     if (window.fbq) window.fbq('consent', 'revoke');
@@ -58,7 +76,7 @@
   function choose(choice) {
     saveChoice(choice);
     if (choice === 'allow' && !optOutSignal()) {
-      if (sent && window.fbq) window.fbq('consent', 'grant'); else startPixel();
+      if (sent && window.fbq) {window.fbq('consent', 'grant');trackVerifiedPurchase();} else startPixel();
     } else revokePixel();
     document.getElementById('fuse-ad-consent')?.remove();
   }
