@@ -14,7 +14,7 @@ module.exports=async(req,res)=>{
  let data=req.body;
  if(!Buffer.isBuffer(data)){if(typeof data==='string')data=Buffer.from(data,'binary');else {const chunks=[];let n=0;for await(const c of req){n+=c.length;if(n>expected)return res.status(413).end();chunks.push(c)}data=Buffer.concat(chunks)}}
  if(data.length!==expected)return res.status(400).json({error:'size mismatch',received:data.length,expected});
- const url=process.env.SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ const url='https://rgbweaimkcndjznlazho.supabase.co',key=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!url||!key)return res.status(503).json({error:'storage missing'});
  const r=await fetch(url.replace(/\/$/,'')+'/storage/v1/object/public-start-projects/influencer-showcase-20261225/'+path,{method:'POST',headers:{Authorization:'Bearer '+key,apikey:key,'Content-Type':type,'Cache-Control':'31536000','x-upsert':'true'},body:data});
  if(!r.ok)return res.status(502).json({error:'storage rejected',status:r.status,detail:(await r.text()).slice(0,240)});
