@@ -84,7 +84,11 @@ exports.handler = async (event) => {
   // flow -- the account is real, service-role-created, and picks up its
   // profiles row automatically via the on_auth_user_created trigger.
   let userId = meta.user_id;
-  if (!userId && meta.guest_email) {
+  const guest=require('./_influencer-guest');
+  if(!userId && guest.tier(meta.pack)){
+    try{userId=await guest.resolve(db,d)}
+    catch{return {statusCode:500,body:'Guest fulfillment pending'}}
+  } else if (!userId && meta.guest_email) {
     const email = meta.guest_email;
     const { data: existingProfile } = await db.from('profiles').select('id').ilike('email', email).maybeSingle();
     if (existingProfile) {

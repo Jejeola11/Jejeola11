@@ -18,9 +18,13 @@ async function referralPrice(db,userId,item,key){
 }
 exports.handler=async event=>{
  if(event.httpMethod!=='POST')return json(405,{error:'Method not allowed'});
- const user=await getUser(event);if(!user)return json(401,{error:'Please sign in again.'});
  let body={};try{body=JSON.parse(event.body||'{}')}catch{return json(400,{error:'Bad request'})}
+ if(!body)return json(400,{error:"Invalid request"});
  const key=String(body.pack||'').trim(),item=COMMERCE[key];
+ const guest=require('./_influencer-guest'),isGuest=body.guest_email!==undefined;
+ if(isGuest&&(!guest.tier(key)||!guest.emailFor(body.guest_email)||body.coupon||body.test_checkout))return json(400,{error:'Enter a valid email and choose Core or Pro.'});
+ const user=isGuest?{email:guest.emailFor(body.guest_email)}:await getUser(event);
+ if(!user)return json(401,{error:'Please sign in again.'});
  if(!item||!['pack','course','membership'].includes(item.kind))return json(400,{error:'This product is unavailable.'});
  if(item.course==='bundle')return json(410,{error:'Course bundles have closed. Choose an individual course or Academy Membership.'});
  if(item.kind==='course'&&!key.startsWith('academy-')&&key!==blackFriday.PACK)return json(410,{error:'Choose an individual course or Academy Membership in Academy.'});
@@ -40,7 +44,7 @@ exports.handler=async event=>{
  if(key===blackFriday.PACK && await blackFriday.countSignups(db,user.id)<blackFriday.REQUIRED_SIGNUPS){
   return json(403,{error:'Invite 5 new signups to unlock checkout.'});
  }
- const price=coupon===EMAIL_CODE&&key===EMAIL_PACK
+ const price=isGuest?{amount:guest.tier(key),discount:false}:coupon===EMAIL_CODE&&key===EMAIL_PACK
    ?{amount:DISCOUNT_NAIRA,discount:true}
    :await referralPrice(db,user.id,item,key);
  if(testCheckout){price.amount=influencerTest.AMOUNT;price.discount=true;}
@@ -58,8 +62,8 @@ exports.handler=async event=>{
  const appUrl=(process.env.APP_URL||proto+'://'+host).replace(/\/+$/,'').replace('fuse-atelier.vercel.app','fuseatelier.com');
  const response=await fetch('https://api.paystack.co/transaction/initialize',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({
   email:user.email,amount:price.amount*100,currency:'NGN',channels:['bank_transfer','card','bank','ussd'],
-  callback_url:appUrl+'/api/paystack-complete',
-  metadata:{user_id:user.id,pack:key,kind:item.kind,amount_naira:price.amount,discount_applied:price.discount,promo_code:coupon||null,course:item.course||null,pricing_version:testCheckout?influencerTest.VERSION:influencerTier?'influencer-tiers-20261225':decemberSale?academyPrices.December.id:key.startsWith('academy-')&&item.kind==='course'?academyPrices.retailVersion:'premium-20261115',custom_fields:[{display_name:'Product',variable_name:'product',value:item.label}]}
+  callback_url:(isGuest?'https://fuseatelier.com':appUrl)+'/api/paystack-complete',
+  metadata:{...(isGuest?{guest_email:user.email}:{user_id:user.id}),pack:key,kind:item.kind,amount_naira:price.amount,discount_applied:price.discount,promo_code:coupon||null,course:item.course||null,pricing_version:testCheckout?influencerTest.VERSION:influencerTier?'influencer-tiers-20261225':decemberSale?academyPrices.December.id:key.startsWith('academy-')&&item.kind==='course'?academyPrices.retailVersion:'premium-20261115',custom_fields:[{display_name:'Product',variable_name:'product',value:item.label}]}
  })});
  const data=await response.json();if(!response.ok||!data.status||!data.data?.authorization_url)return json(502,{error:data.message||'Could not start Paystack checkout.'});
  return json(200,{authorization_url:data.data.authorization_url,reference:data.data.reference||null,amount_naira:price.amount,discount_applied:price.discount});
