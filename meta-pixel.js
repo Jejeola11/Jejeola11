@@ -120,11 +120,11 @@
     if (optOutSignal()) { choose('deny'); return; }
     if (!document.getElementById('fuse-ad-consent-style')) {
       const css=document.createElement('style'); css.id='fuse-ad-consent-style';
-      css.textContent='#fuse-ad-consent{position:fixed;bottom:12px;left:12px;width:min(420px,calc(100vw - 24px));box-sizing:border-box;z-index:2147483000;background:#071b1d;color:#fff;border:1px solid #637a76;border-radius:9px;padding:9px 10px;box-shadow:0 4px 14px #0006;font:12px/1.35 system-ui,sans-serif;text-align:left;display:flex;align-items:center;gap:10px}#fuse-ad-consent p{flex:1;margin:0;color:#fff;font:inherit}#fuse-ad-consent a{color:#dfff80;text-decoration:underline}#fuse-ad-consent .fuse-ad-actions{display:flex;gap:5px;flex:none}#fuse-ad-consent button{min-height:36px;border:1px solid #a9beba;border-radius:5px;background:#153637;color:#fff;padding:5px 8px;font:600 12px system-ui;cursor:pointer}#fuse-ad-consent button:focus-visible{outline:2px solid #dfff80;outline-offset:2px}@media(max-width:760px){#fuse-ad-consent{bottom:calc(88px + env(safe-area-inset-bottom,0px));left:8px;width:calc(100vw - 16px);max-width:420px;gap:7px;padding:8px}#fuse-ad-consent button{min-height:40px;padding:5px 7px}}';
+      css.textContent='#fuse-ad-consent{position:fixed;bottom:12px;left:12px;width:min(420px,calc(100vw - 24px));box-sizing:border-box;z-index:2147483000;background:#071b1d;color:#fff;border:1px solid #637a76;border-radius:10px;padding:12px;box-shadow:0 4px 14px #0006;font:13px/1.4 system-ui,sans-serif;text-align:left;display:flex;align-items:center;gap:10px}#fuse-ad-consent p{flex:1;margin:0;color:#fff;font:inherit}#fuse-ad-consent p small{display:block;margin-top:4px;font-size:11px;color:#d4e0de}#fuse-ad-consent a{color:#dfff80;text-decoration:underline}#fuse-ad-consent .fuse-ad-actions{display:flex;flex-direction:column;align-items:stretch;gap:2px;flex:none}#fuse-ad-consent button{font-family:inherit;cursor:pointer}#fuse-ad-consent [data-fuse-ad-choice="allow"]{min-height:48px;min-width:110px;padding:10px 18px;border:1px solid #e2f7c3;border-radius:6px;background:linear-gradient(135deg,#f4ffde,#dfff4e);color:#071b1d;font-size:15px;font-weight:800}#fuse-ad-consent [data-fuse-ad-choice="deny"]{min-height:40px;padding:4px 8px;border:0;background:transparent;color:#fff;text-decoration:underline;font-size:12px}#fuse-ad-consent button:focus-visible{outline:2px solid #dfff80;outline-offset:2px}@media(max-width:760px){#fuse-ad-consent{bottom:calc(88px + env(safe-area-inset-bottom,0px));left:8px;width:calc(100vw - 16px);max-width:420px;gap:9px;padding:10px}#fuse-ad-consent [data-fuse-ad-choice="allow"]{min-width:96px}}';
       document.head.appendChild(css);
     }
     const panel = document.createElement('aside'); panel.id='fuse-ad-consent';panel.setAttribute('aria-label','Advertising privacy choices');
-    panel.innerHTML='<p>Optional Meta ad cookies help measure ads. <a href="/privacy#advertising-preferences">Privacy</a>.</p><div class="fuse-ad-actions"><button type="button" data-fuse-ad-choice="deny">Decline</button><button type="button" data-fuse-ad-choice="allow">Allow</button></div>';
+    panel.innerHTML='<p>Allow tracking so we can improve your experience.<small>Optional Meta advertising measurement. <a href="/privacy#advertising-preferences">Privacy</a>.</small></p><div class="fuse-ad-actions"><button type="button" data-fuse-ad-choice="allow">Allow</button><button type="button" data-fuse-ad-choice="deny">Decline</button></div>';
     panel.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.fuseAdChoice)));
     document.body.appendChild(panel);
   }
@@ -134,8 +134,10 @@
     if(optOutSignal()){saveChoice('deny');revokePixel();return;}
     const choice=readChoice();
     if(choice==='allow')startPixel();
-    // No automatic advertising banner. Without an affirmative saved choice, the Pixel stays inactive.
-    // Visitors can still change advertising preferences on the privacy page.
+    else if(influencerPage&&choice!=='deny'){
+      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',showChoices,{once:true});
+      else showChoices();
+    }
   }
   // The private test link is an explicit advertising-consent choice, scoped to a valid test link.
   if(influencerPage&&window.FusePrivateTestMeasurement?.then)window.FusePrivateTestMeasurement.then(applySavedChoice,applySavedChoice);
