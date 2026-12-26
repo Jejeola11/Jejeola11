@@ -134,11 +134,8 @@
     if(optOutSignal()){saveChoice('deny');revokePixel();return;}
     const choice=readChoice();
     if(choice==='allow')startPixel();
-    else if(influencerPage&&choice!=='deny'){
-      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',showChoices,{once:true});
-      else showChoices();
-    }
-    // Other pages do not prompt; without a saved affirmative choice, the Pixel remains inactive.
+    // No automatic advertising banner. Without an affirmative saved choice, the Pixel stays inactive.
+    // Visitors can still change advertising preferences on the privacy page.
   }
   // The private test link is an explicit advertising-consent choice, scoped to a valid test link.
   if(influencerPage&&window.FusePrivateTestMeasurement?.then)window.FusePrivateTestMeasurement.then(applySavedChoice,applySavedChoice);
