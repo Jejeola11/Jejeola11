@@ -380,7 +380,7 @@
       xhr.setRequestHeader('apikey', apiKey);
       xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
       xhr.setRequestHeader('cache-control', 'max-age=3600');
-      xhr.timeout = 10 * 60 * 1000;
+      xhr.timeout = (file.size > 40 * 1024 * 1024 ? 60 : 10) * 60 * 1000;
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) return resolve();
         let detail;
@@ -491,7 +491,7 @@
     }
     function openProjectEditor(existing=null){
       const dialog=document.createElement('dialog');dialog.className='portfolio-dialog portfolio-create';
-      dialog.innerHTML='<form><div class="portfolio-dialog-head"><h2>'+(existing?'Edit Your Project':'Add a new portfolio project')+'</h2><button type="button" aria-label="Close">×</button></div><p>All fields are required unless otherwise indicated.</p><label>Project title *<input name="title" required maxlength="100" placeholder="Enter a brief but descriptive title." value="'+esc(existing?.title||'')+'"></label><small class="portfolio-count" data-for="title">100 characters left</small><label>Your role (optional)<input name="role" maxlength="100" placeholder="e.g., AI Video Creator & Editor" value="'+esc(existing?.role||existing?.my_role||'')+'"></label><small class="portfolio-count" data-for="role">100 characters left</small><label>Project description *<textarea name="description" required maxlength="2000" rows="4" placeholder="Briefly describe the project’s goals, your solution and the impact you made here.">'+esc(existing?.description||'')+'</textarea></label><small class="portfolio-count" data-for="description">2000 characters left</small><div class="portfolio-upload">Add images, videos, audio or files<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="secondary-button" data-pick="media" style="flex:1;min-width:0">Choose Files</button><button type="button" class="secondary-button" data-pick="photos" style="flex:1;min-width:0">Choose Photo</button></div><input name="media" type="file" multiple hidden style="display:none"><input name="photos" type="file" accept="image/*,video/*" multiple hidden style="display:none"><small style="display:block;margin-top:8px">Up to 3 videos per project</small></div><label>Website link (optional)<input name="website" type="url" placeholder="https://example.com" value="'+esc(existing?.website||'')+'"></label><div class="portfolio-preview">'+(existing?mediaList(existing):'')+'</div><p class="portfolio-status" role="status"></p><p class="portfolio-error" role="alert"></p><div class="portfolio-actions"><button type="submit" class="chrome-button">Save project</button></div></form>';
+      dialog.innerHTML='<form><div class="portfolio-dialog-head"><h2>'+(existing?'Edit Your Project':'Add a new portfolio project')+'</h2><button type="button" aria-label="Close">×</button></div><p>All fields are required unless otherwise indicated.</p><label>Project title *<input name="title" required maxlength="100" placeholder="Enter a brief but descriptive title." value="'+esc(existing?.title||'')+'"></label><small class="portfolio-count" data-for="title">100 characters left</small><label>Your role (optional)<input name="role" maxlength="100" placeholder="e.g., AI Video Creator & Editor" value="'+esc(existing?.role||existing?.my_role||'')+'"></label><small class="portfolio-count" data-for="role">100 characters left</small><label>Project description *<textarea name="description" required maxlength="2000" rows="4" placeholder="Briefly describe the project’s goals, your solution and the impact you made here.">'+esc(existing?.description||'')+'</textarea></label><small class="portfolio-count" data-for="description">2000 characters left</small><div class="portfolio-upload">Add images, videos, audio or files<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="secondary-button" data-pick="media" style="flex:1;min-width:0">Choose Files</button><button type="button" class="secondary-button" data-pick="photos" style="flex:1;min-width:0">Choose Photo</button></div><input name="media" type="file" multiple hidden style="display:none"><input name="photos" type="file" accept="image/*,video/*" multiple hidden style="display:none"><small style="display:block;margin-top:8px">Up to 3 videos per project · 300 MB each</small></div><label>Website link (optional)<input name="website" type="url" placeholder="https://example.com" value="'+esc(existing?.website||'')+'"></label><div class="portfolio-preview">'+(existing?mediaList(existing):'')+'</div><p class="portfolio-status" role="status"></p><p class="portfolio-error" role="alert"></p><div class="portfolio-actions"><button type="submit" class="chrome-button">Save project</button></div></form>';
       document.body.append(dialog);dialog.showModal();dialog.scrollTop=0;dialog.querySelector('.portfolio-dialog-head button').focus({preventScroll:true});dialog.querySelector('.portfolio-dialog-head button').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
       for(const input of dialog.querySelectorAll('[maxlength]')){const count=()=>dialog.querySelector('[data-for="'+input.name+'"]').textContent=(input.maxLength-input.value.length)+' characters left';input.oninput=count;count()}
       const pickers = [...dialog.querySelectorAll('input[type="file"]')];
@@ -517,7 +517,7 @@
         for(const file of input.files){
           if(selected.some(f => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified)) continue;
           if(isVideo(file) && [...existingMedia,...selected].filter(isVideo).length >= 3){error.textContent='You can add up to 3 videos per project.';continue;}
-          if (tooLarge(file)) { error.textContent = file.name + ' exceeds the ' + (isVideo(file)?100:20) + ' MB limit.'; continue; }
+          if (tooLarge(file)) { error.textContent = file.name + ' exceeds the ' + limitMB(file) + ' MB limit.'; continue; }
           selected.push(file);
           if (isVideo(file)) startUpload(file);
         }
@@ -528,7 +528,8 @@
       const closeButton = dialog.querySelector('.portfolio-dialog-head button');
       const status = form.querySelector('.portfolio-status');
       const error = form.querySelector('.portfolio-error');
-      const tooLarge = file => file.size > (isVideo(file) ? 100 : 20) * 1024 * 1024;
+      const limitMB = file => isVideo(file) ? 300 : 20;
+      const tooLarge = file => file.size > limitMB(file) * 1024 * 1024;
       const jobs = new Map();
       const queue = [];
       let active = 0;
