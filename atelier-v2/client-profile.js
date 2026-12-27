@@ -371,7 +371,7 @@
     rerender();
     toast("Profile updated.");
   }
-  function uploadPortfolioFile(file, publicUrl, token, apiKey, onProgress) {
+  function uploadPortfolioFile(file, publicUrl, token, apiKey, onProgress, signal) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.upload.onprogress = event => { if (event.lengthComputable) onProgress(Math.min(event.loaded, file.size)); };
@@ -388,6 +388,8 @@
         reject(new Error('Upload failed: ' + (detail || 'HTTP ' + xhr.status)));
       };
       xhr.onerror = xhr.ontimeout = () => reject(new Error('The upload was interrupted. Tap Save project to retry.'));
+      xhr.onabort = () => reject(new Error('Upload cancelled.'));
+      signal.addEventListener('abort', () => xhr.abort(), {once:true});
       xhr.send(file);
     });
   }
@@ -505,7 +507,7 @@
           item.textContent = file.name + ' ';
           const remove = document.createElement('button');
           remove.type = 'button'; remove.className = 'secondary-button'; remove.textContent = 'Remove';
-          remove.onclick = () => { if(button.disabled) return; selected.splice(index,1); renderSelected(); };
+          remove.onclick = () => { if(button.disabled) return; selected.splice(index,1); discard(file); renderSelected(); showProgress(); };
           item.append(remove); box.append(item);
         });
       };
@@ -515,7 +517,9 @@
         for(const file of input.files){
           if(selected.some(f => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified)) continue;
           if(isVideo(file) && [...existingMedia,...selected].filter(isVideo).length >= 3){error.textContent='You can add up to 3 videos per project.';continue;}
+          if (tooLarge(file)) { error.textContent = file.name + ' exceeds the ' + (isVideo(file)?100:20) + ' MB limit.'; continue; }
           selected.push(file);
+          if (isVideo(file)) startUpload(file);
         }
         input.value = ''; renderSelected();
       });
@@ -524,7 +528,72 @@
       const closeButton = dialog.querySelector('.portfolio-dialog-head button');
       const status = form.querySelector('.portfolio-status');
       const error = form.querySelector('.portfolio-error');
-      const uploadedFiles = new WeakMap();
+      const tooLarge = file => file.size > (isVideo(file) ? 100 : 20) * 1024 * 1024;
+      const jobs = new Map();
+      const queue = [];
+      let active = 0;
+      function showProgress() {
+        const all = [...jobs.values()];
+        if (!all.length) { status.textContent = ''; return; }
+        if (all.some(j => j.error)) { status.textContent = 'Upload failed. Tap Save project to retry.'; return; }
+        const total = all.reduce((sum,j) => sum+j.file.size,0);
+        const bytes = all.reduce((sum,j) => sum+j.loaded,0);
+        status.textContent = all.every(j => j.media) ? 'Upload complete. Ready to save.' :
+          'Uploading media… ' + Math.min(99,Math.floor(100*bytes/(total || 1))) + '%';
+      }
+      function discard(file) {
+        const job = jobs.get(file);
+        if (!job) return;
+        jobs.delete(file);
+        job.controller.abort();
+        if (job.key) job.bucket.remove([job.key]).catch(() => {});
+      }
+      dialog.onclose = () => {
+        for (const file of jobs.keys()) discard(file);
+        dialog.remove();
+      };
+      async function transfer(job) {
+        const {file,controller} = job;
+        const sb = await Fuse.client();
+        const session = await Fuse.session();
+        if (controller.signal.aborted) return;
+        if (!session?.user || session.user.id !== s.session.user.id) throw new Error('Please sign in again.');
+        job.bucket = sb.storage.from('avatars');
+        const extension = file.name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toLowerCase();
+        job.key = session.user.id + '/client-portfolio/' + crypto.randomUUID() + (extension ? '.' + extension : '');
+        const url = job.bucket.getPublicUrl(job.key).data.publicUrl;
+        await uploadPortfolioFile(file, url, session.access_token, sb.supabaseKey, loaded => {
+          job.loaded = loaded;
+          showProgress();
+        }, controller.signal);
+        job.loaded = file.size;
+        job.media = {url, name:file.name, type:file.type};
+      }
+      function pump() {
+        while (active < 2 && queue.length) {
+          const job = queue.shift();
+          if (job.controller.signal.aborted) { job.finish(); continue; }
+          active++;
+          transfer(job).catch(err => { job.error = err; }).finally(() => {
+            active--;
+            job.finish();
+            if (!job.controller.signal.aborted) showProgress();
+            pump();
+          });
+        }
+      }
+      function startUpload(file) {
+        const previous = jobs.get(file);
+        if (previous && !previous.error) return previous;
+        if (previous) discard(file);
+        const job = {file, loaded:0, controller:new AbortController()};
+        job.done = new Promise(resolve => { job.finish = resolve; });
+        jobs.set(file,job);
+        queue.push(job);
+        showProgress();
+        pump();
+        return job;
+      }
       dialog.oncancel = event => {
         if (button.disabled) event.preventDefault();
       };
@@ -546,45 +615,18 @@
           error.textContent = 'Enter a complete website link beginning with http:// or https://.';
           return;
         }
-        const oversized = files.find(file => file.size >
-          (file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(file.name) ? 100 : 20) * 1024 * 1024
-        );
-        if (oversized) {
-          error.textContent = oversized.name + ' is too large. The limit is 100 MB for video and 20 MB for other files.';
-          return;
-        }
+
         button.disabled = closeButton.disabled = true;
         [...pickers,...pickButtons].forEach(control => control.disabled = true);
         try {
           const media = existing?.media?.length ? [...existing.media] :
             existing?.url && existing.url !== existing.website ? [{ url: existing.url, name: existing.title }] : [];
-          const pending = files.filter(file => !uploadedFiles.has(file));
-          if (pending.length) {
-            button.textContent = 'Uploading…';
-            status.textContent = 'Preparing uploads…';
-            const sb = await Fuse.client();
-            const session = await Fuse.session();
-            const bucket = sb.storage.from('avatars');
-            const total = pending.reduce((sum, file) => sum + file.size, 0);
-            const transferred = new Map();
-            const upload = async file => {
-              const extension = file.name.match(/\.([a-z0-9]{1,10})$/i)?.[1]?.toLowerCase();
-              const key = session.user.id + '/client-portfolio/' + crypto.randomUUID() + (extension ? '.' + extension : '');
-              const url = bucket.getPublicUrl(key).data.publicUrl;
-              await uploadPortfolioFile(file, url, session.access_token, sb.supabaseKey, loaded => {
-                transferred.set(file, loaded);
-                const bytes = [...transferred.values()].reduce((sum, value) => sum + value, 0);
-                status.textContent = 'Uploading media… ' + Math.min(99, Math.floor(bytes / total * 100) || 0) + '%';
-              });
-              uploadedFiles.set(file, { url, name: file.name, type: file.type });
-            };
-            for (let i = 0; i < pending.length; i += 2) {
-              const batch = await Promise.allSettled(pending.slice(i, i + 2).map(upload));
-              const failed = batch.find(result => result.status === 'rejected');
-              if (failed) throw failed.reason;
-            }
-          }
-          media.push(...files.map(file => uploadedFiles.get(file)));
+          const uploads = files.map(startUpload);
+          if (uploads.some(job => !job.media)) button.textContent = 'Uploading…';
+          await Promise.all(uploads.map(job => job.done));
+          const failed = uploads.find(job => job.error);
+          if (failed) throw failed.error;
+          media.push(...uploads.map(job => job.media));
           button.textContent = 'Saving project…';
           status.textContent = 'Saving the project to your profile.';
           const project = { title, role, description, website, url: media[0]?.url || website, media };
@@ -597,7 +639,7 @@
             else list.push(project);
             patch = { client_portfolio_projects: list };
           }
-          await save(s, patch, rerender, toast, () => dialog.close());
+          await save(s, patch, rerender, toast, () => { jobs.clear(); dialog.close(); });
         } catch (err) {
           error.textContent = err.message || 'Could not save project. Try again.';
         } finally {
