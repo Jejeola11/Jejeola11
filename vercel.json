@@ -16,6 +16,24 @@
   },
   "routes": [
     {
+      "src": "/(?:(?:login|signup|studio|app|credits|blackfriday|atelier-v2|start/auth)/?|(?:app|atelier-v2|start/auth)/(?!home\\.html$|terms\\.html$|privacy\\.html$|first-client-playbook\\.html$|playbook\\.html$|join-emails\\.html$|free-prompts-workflows\\.html$|free-ai-tutorial\\.html$|ocean-eyes-halloween\\.html$|realistic-images\\.html$|create-first-ai-influencer\\.html$|maya-day-1\\.html$)(?:.*/)?(?:[^/.]+(?:\\.html?)?/?|))",
+      "dest": "/account-maintenance.html",
+      "status": 503,
+      "headers": {
+        "Cache-Control": "no-store, max-age=0",
+        "Retry-After": "3600"
+      }
+    },
+    {
+      "src": "/api/(?:public-auth|public-registration-sync|paystack-init|fuse-earn|wavespeed-run|job-status|creation-download|generate|remix-generate|remix-prompt|remix-wavespeed-pilot|image-generate|video-generate|client-agent(?:-[a-z0-9-]+)?)/?",
+      "dest": "/account-maintenance.json",
+      "status": 503,
+      "headers": {
+        "Cache-Control": "no-store, max-age=0",
+        "Retry-After": "3600"
+      }
+    },
+    {
       "src": "/\\.well-known/assetlinks\\.json",
       "dest": "/android/assetlinks.json"
     },
