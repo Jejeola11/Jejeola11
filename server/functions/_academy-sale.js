@@ -11,6 +11,7 @@ function matchesAcademyAmount(item, meta, tx) {
   const paid = Number(tx.amount);
   const declared = Number(meta.amount_naira);
   if (tx.currency !== 'NGN' || !Number.isSafeInteger(declared) || paid !== declared * 100) return false;
+  if (meta.pricing_version === 'core-20261229') return meta.pack === 'academy-influencer' && declared === 25000;
   if (meta.pricing_version === influencerTest.VERSION) return meta.pack === 'academy-influencer' && declared === influencerTest.AMOUNT;
   if (meta.pack === 'academy-influencer-pro') return ['influencer-tiers-20261224','influencer-tiers-20261225'].includes(meta.pricing_version) && declared === 25000;
   if (meta.pack === 'academy-influencer' && ['influencer-tiers-20261224','influencer-tiers-20261225'].includes(meta.pricing_version)) return declared === 15000;

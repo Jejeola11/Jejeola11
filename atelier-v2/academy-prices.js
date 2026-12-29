@@ -5,7 +5,7 @@
     money: 25000, challenge: 25000, ebook: 9900
   });
   const regular = Object.freeze({
-    design: 7500, video: 7500, influencer: 15000, landing: 7500,
+    design: 7500, video: 7500, influencer: 25000, landing: 7500,
     money: 7500, challenge: 7500, ebook: 5000
   });
   const retailVersion = 'academy-retail-20261222';

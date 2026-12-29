@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const q=new URLSearchParams(location.search),plan=q.get('plan'),plans={core:{name:'Core',pack:'academy-influencer',amount:15000,description:'Full course and 50 starter Fuse Credits.'},pro:{name:'Pro',pack:'academy-influencer-pro',amount:25000,description:'Full course, 150 starter Fuse Credits and private community access.'}},chosen=plans[plan],status=document.getElementById('status'),retry=document.getElementById('retry');
+const q=new URLSearchParams(location.search),plan=q.get('plan'),plans={core:{name:'Core',pack:'academy-influencer',amount:25000,description:'Full course and 50 starter Fuse Credits.'},pro:{name:'Pro',pack:'academy-influencer-pro',amount:25000,description:'Full course, 150 starter Fuse Credits and private community access.'}},chosen=plans[plan],status=document.getElementById('status'),retry=document.getElementById('retry');
 const testToken=q.get('test_checkout')||'';if(plan==='core'&&/^[a-f0-9]{48}$/.test(testToken)){chosen.amount=500;chosen.name='Core — Private payment test';} 
 if(!chosen||!Object.hasOwn(plans,plan)){status.textContent='Choose a valid plan from the influencer page.';return;}
 document.getElementById('title').textContent='AI Influencer '+chosen.name;document.getElementById('price').textContent='₦'+chosen.amount.toLocaleString('en-NG');document.getElementById('benefits').textContent=chosen.description;

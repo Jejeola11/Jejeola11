@@ -3,10 +3,10 @@ function emailFor(value){
   const email=normalize(value);
   return email.length<=254 && /^[a-z0-9_+%-]+(?:\.[a-z0-9_+%-]+)*@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email) && !email.endsWith('@guest.fuseatelier.ng') ? email : '';
 }
-function tier(key){return key==='academy-influencer'?15000:key==='academy-influencer-pro'?25000:0}
+function tier(key){return key==='academy-influencer'?25000:key==='academy-influencer-pro'?25000:0}
 async function resolve(db,tx){
-  const m=tx.metadata||{},email=emailFor(tx.customer?.email),amount=tier(m.pack);
-  if(!email||email!==m.guest_email||m.user_id||!amount||!tx.reference||tx.status!=='success'||tx.currency!=='NGN'||tx.amount!==amount*100||m.amount_naira!==amount||m.pricing_version!=='influencer-tiers-20261225')throw Error('Invalid guest transaction');
+  const m=tx.metadata||{},email=emailFor(tx.customer?.email),amount=m.pack==='academy-influencer'&&m.pricing_version==='influencer-tiers-20261225'?15000:tier(m.pack);
+  if(!email||email!==m.guest_email||m.user_id||!amount||!tx.reference||tx.status!=='success'||tx.currency!=='NGN'||tx.amount!==amount*100||m.amount_naira!==amount||(m.pricing_version!=='influencer-tiers-20261225'&&!(m.pack==='academy-influencer'&&m.pricing_version==='core-20261229')))throw Error('Invalid guest transaction');
   async function find(){
     const {data,error}=await db.from('profiles').select('id').ilike('email',email.replace(/[%_]/g,'\\$&')).maybeSingle();
     if(error)throw error;
