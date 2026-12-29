@@ -221,7 +221,25 @@ body:has(#launch:not(.past)) #stickyOffer{visibility:hidden}
  fit();window.addEventListener('resize',fit);document.fonts.ready.then(fit);
 })();
 </script>
-<section class="ria-proof" aria-label="Director Ria’s creative work and teaching results"><div class="coach-stats"><div class="coach-stat"><strong>$10K+</strong><span>Earned from creative work</span></div><div class="coach-stat"><strong>300+</strong><span>Learners trained</span></div><div class="coach-stat"><strong>$4K+</strong><span>Earned on Upwork</span></div><div class="coach-stat"><strong>$3.5K</strong><span>AI project offer (not earnings)</span></div></div></section>
+<style>
+#ria-facts{padding:6px 0 28px;background:#040d0e;overflow:hidden;position:relative}
+#ria-facts .facts-window{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+#ria-facts .facts-track{display:flex;width:max-content;animation:ria-scroll 32s linear infinite}
+#ria-facts ul{display:flex;flex:none;list-style:none;gap:12px;width:max-content;min-width:100vw;margin:0;padding:0 12px 0 0;box-sizing:border-box}
+#ria-facts li{box-sizing:border-box;flex:1 0 158px;min-width:158px;display:grid;align-content:center;justify-items:center;gap:5px;padding:12px 10px;height:88px;border:1px solid #22514e;border-radius:15px;background:linear-gradient(128deg,#020607 3%,#052222 65%,#093c39);box-shadow:inset 0 1px #ffffff0c}
+#ria-facts li:first-child{min-width:192px}
+#ria-facts strong{font:700 23px/1.1 system-ui;letter-spacing:-.04em;background:var(--metal);background-clip:text;-webkit-background-clip:text;color:transparent}
+#ria-facts span{color:#e1f2ef;font:500 12px/1.4 system-ui;white-space:nowrap}
+@keyframes ria-scroll{to{transform:translateX(-50%)}}
+#ria-facts .facts-window:focus-visible .facts-track,#ria-facts:active .facts-track{animation-play-state:paused}
+@media(hover:hover){#ria-facts:hover .facts-track{animation-play-state:paused}}
+@media(prefers-reduced-motion:reduce){
+#ria-facts .facts-track{animation:none}
+#ria-facts .facts-window{overflow-x:auto;mask-image:none}
+#ria-facts ul[aria-hidden]{display:none}
+}
+</style>
+<section id="ria-facts" aria-label="Creative work and course highlights"><div class="facts-window" tabindex="0"><div class="facts-track"><ul><li><strong>$10K+</strong><span>Earned from creative work</span></li><li><strong>300+</strong><span>Students trained</span></li><li><strong>$4K+</strong><span>Earned on Upwork</span></li><li title="AI project offer, not earnings"><strong>$3.5K</strong><span>AI project work</span></li><li><strong>5</strong><span>video lessons</span></li><li><strong>Weekly</strong><span>updates</span></li><li><strong>Lifetime</strong><span>access</span></li></ul><ul aria-hidden="true"><li><strong>$10K+</strong><span>Earned from creative work</span></li><li><strong>300+</strong><span>Students trained</span></li><li><strong>$4K+</strong><span>Earned on Upwork</span></li><li title="AI project offer, not earnings"><strong>$3.5K</strong><span>AI project work</span></li><li><strong>5</strong><span>video lessons</span></li><li><strong>Weekly</strong><span>updates</span></li><li><strong>Lifetime</strong><span>access</span></li></ul></div></div></section>
 <section class="problem" aria-labelledby="problem-heading"><div class="problem-inner">
 <div class="section-marker"><b>01</b><span>THE PROBLEM</span></div>
 <h2 id="problem-heading">Anyone can generate a pretty picture. <span class="chrome">Almost nobody turns it into a brand.</span></h2>
