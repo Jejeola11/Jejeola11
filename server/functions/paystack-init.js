@@ -50,6 +50,8 @@ exports.handler=async event=>{
  if(testCheckout){price.amount=influencerTest.AMOUNT;price.discount=true;}
  const now=Date.now();
  const influencerTier=key==='academy-influencer'||key==='academy-influencer-pro';
+ const launch=now<Date.parse('2027-01-05T00:00:00+01:00');
+ if(influencerTier&&!testCheckout&&!coupon){price.amount=guest.tier(key,launch);price.discount=false;}
  const decemberSale=!influencerTier&&item.kind==='course'&&key.startsWith('academy-')&&academyPrices.saleActive(now);
  if(decemberSale)price.amount=academyPrices.saleAmount(item.course);
  if(decemberSale)price.discount=true;
@@ -57,13 +59,17 @@ exports.handler=async event=>{
   return json(409,{error:'The course price changed. Refresh the page to see the current price before paying.'});
  }
  if(item.kind==='pack'){try{assertPack(item,price.amount)}catch(e){return json(409,{error:e.message})}}
+ if(influencerTier){
+  try{const {error}=await db.from('payments').select('status').limit(1);if(error)throw error}
+  catch{return json(503,{error:'Course access is temporarily unavailable. No payment was taken. Please contact support.'})}
+ }
  const host=event.headers['x-forwarded-host']||event.headers.host||'fuseatelier.com';
  const proto=event.headers['x-forwarded-proto']||'https';
  const appUrl=(process.env.APP_URL||proto+'://'+host).replace(/\/+$/,'').replace('fuse-atelier.vercel.app','fuseatelier.com');
  const response=await fetch('https://api.paystack.co/transaction/initialize',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify({
   email:user.email,amount:price.amount*100,currency:'NGN',channels:['bank_transfer','card','bank','ussd'],
   callback_url:(isGuest?'https://fuseatelier.com':appUrl)+'/api/paystack-complete',
-  metadata:{...(isGuest?{guest_email:user.email}:{user_id:user.id}),pack:key,kind:item.kind,amount_naira:price.amount,discount_applied:price.discount,promo_code:coupon||null,course:item.course||null,pricing_version:testCheckout?influencerTest.VERSION:key==='academy-influencer'?'core-20261229':influencerTier?'influencer-tiers-20261225':decemberSale?academyPrices.December.id:key.startsWith('academy-')&&item.kind==='course'?academyPrices.retailVersion:'premium-20261115',custom_fields:[{display_name:'Product',variable_name:'product',value:item.label}]}
+  metadata:{...(isGuest?{guest_email:user.email}:{user_id:user.id}),pack:key,kind:item.kind,amount_naira:price.amount,discount_applied:price.discount,promo_code:coupon||null,course:item.course||null,pricing_version:testCheckout?influencerTest.VERSION:influencerTier&&!coupon?(launch?'ria-launch-29':'ria-standard-05'):key==='academy-influencer'?'core-20261229':decemberSale?academyPrices.December.id:key.startsWith('academy-')&&item.kind==='course'?academyPrices.retailVersion:'premium-20261115',custom_fields:[{display_name:'Product',variable_name:'product',value:item.label}]}
  })});
  const data=await response.json();if(!response.ok||!data.status||!data.data?.authorization_url)return json(502,{error:data.message||'Could not start Paystack checkout.'});
  return json(200,{authorization_url:data.data.authorization_url,reference:data.data.reference||null,amount_naira:price.amount,discount_applied:price.discount});
